@@ -58,7 +58,7 @@ function Header({ now, paused, onPause, onReset, onCommandPalette }) {
 }
 
 /* ─────────────────────────  SIDEBAR  ───────────────────────── */
-function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode }) {
+function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode, simCounts }) {
   const navItems = [
     { id: 'overview',  label: 'Overview',  icon: I.grid },
     { id: 'fognodes',  label: 'Fog Nodes', icon: I.network },
@@ -125,7 +125,12 @@ function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode }) {
 
       <div className="mt-auto px-4 py-4 border-t border-line">
         <div className="text-[10px] font-mono text-muted tracking-[0.1em]">SESSION · iFogSim v2</div>
-        <div className="text-[10px] font-mono text-muted tracking-[0.1em] mt-1">5 NODES · 12 DEVICES</div>
+        <div className="text-[10px] font-mono tracking-[0.1em] mt-1 flex items-center gap-1.5">
+          <AnimatedNumber value={simCounts.fogNodes} className="text-dim"/>
+          <span className="text-muted">NODES ·</span>
+          <AnimatedNumber value={simCounts.devices} className="text-dim"/>
+          <span className="text-muted">DEVICES</span>
+        </div>
       </div>
     </aside>
   );
@@ -705,6 +710,160 @@ function DevicesTable({ deviceState, onOpen }) {
             })}
           </tbody>
         </table>
+      </div>
+    </Card>
+  );
+}
+
+/* ─────────────────────────  SIM CONFIG CARD  ───────────────────────── */
+function SimConfigCard({ onRun }) {
+  const [fogNodes,          setFogNodes]          = useState(5);
+  const [devices,           setDevices]           = useState(12);
+  const [latencyThreshold,  setLatencyThreshold]  = useState(100);
+  const [status,            setStatus]            = useState('idle'); // idle | running | success | error
+  const [errorMsg,          setErrorMsg]          = useState('');
+
+  const handleRun = async () => {
+    setStatus('running');
+    setErrorMsg('');
+    try {
+      const res = await fetch('http://localhost:5000/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          num_fog_nodes:      fogNodes,
+          num_devices:        devices,
+          latency_threshold:  latencyThreshold,
+        }),
+      });
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      setStatus('success');
+      onRun?.();
+      setTimeout(() => setStatus('idle'), 3000);
+    } catch (err) {
+      setStatus('error');
+      setErrorMsg(err.message);
+    }
+  };
+
+  const inputCls =
+    'w-full h-8 px-3 rounded-[8px] border bg-bg font-mono text-[13px] tnum text-text ' +
+    'focus:outline-none transition-colors duration-150 ' +
+    'border-line focus:border-accent';
+
+  return (
+    <Card padding={20} accentTop>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-[13px] font-semibold tracking-tight">Simulation Config</h3>
+          <AnimatePresence mode="wait">
+            {status === 'running' && (
+              <motion.div key="running"
+                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
+                transition={{ duration: 0.15, ease: EASE }}>
+                <Pill tone="yellow">RUNNING</Pill>
+              </motion.div>
+            )}
+            {status === 'success' && (
+              <motion.div key="success"
+                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
+                transition={{ duration: 0.15, ease: EASE }}>
+                <Pill tone="green">LAUNCHED</Pill>
+              </motion.div>
+            )}
+            {status === 'error' && (
+              <motion.div key="error"
+                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
+                transition={{ duration: 0.15, ease: EASE }}>
+                <Pill tone="red">FAILED</Pill>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <span className="text-[10px] font-mono text-muted tracking-[0.1em]">iFogSim v2 · POST /run</span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 mb-4">
+        <div>
+          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
+            Fog Nodes
+          </label>
+          <input
+            type="number" min="1" max="20"
+            value={fogNodes}
+            onChange={(e) => setFogNodes(Math.max(1, +e.target.value))}
+            className={inputCls}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+          />
+        </div>
+
+        <div>
+          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
+            Devices
+          </label>
+          <input
+            type="number" min="1" max="500"
+            value={devices}
+            onChange={(e) => setDevices(Math.max(1, +e.target.value))}
+            className={inputCls}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+          />
+        </div>
+
+        <div>
+          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
+            Latency Threshold
+          </label>
+          <div className="relative">
+            <input
+              type="number" min="1" max="10000"
+              value={latencyThreshold}
+              onChange={(e) => setLatencyThreshold(Math.max(1, +e.target.value))}
+              className={inputCls + ' pr-9'}
+              style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-muted">
+              ms
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex-1">
+          <AnimatePresence>
+            {status === 'error' && errorMsg && (
+              <motion.span
+                key="err"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                transition={{ duration: 0.15, ease: EASE }}
+                className="text-[11px] font-mono text-crit"
+              >
+                {errorMsg}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <button
+          onClick={handleRun}
+          disabled={status === 'running'}
+          className="h-8 px-5 inline-flex items-center gap-2 text-[12px] font-semibold rounded-[6px] bg-accent text-[#0A1A12] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 shrink-0"
+          style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+        >
+          {status === 'running' ? (
+            <>
+              <motion.span
+                animate={{ rotate: 360 }}
+                transition={{ duration: 0.9, ease: 'linear', repeat: Infinity }}
+                style={{ display: 'inline-block', lineHeight: 1 }}
+              >↻</motion.span>
+              Running…
+            </>
+          ) : (
+            'Run Simulation'
+          )}
+        </button>
       </div>
     </Card>
   );

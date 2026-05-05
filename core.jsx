@@ -10,8 +10,7 @@ const FM = window.Motion || window.FramerMotion;
 const { motion, AnimatePresence, useSpring, useTransform, useMotionValue, LayoutGroup } = FM;
 
 /* ─────────────────────────  CONFIG  ───────────────────────── */
-const MOCK_MODE = true;
-const SOCKET_URL = 'http://localhost:3001';
+const SOCKET_URL = 'http://localhost:3001'; // retained for future socket.io path
 
 const EASE = [0.32, 0.72, 0, 1];
 

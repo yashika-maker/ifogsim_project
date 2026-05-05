@@ -14,6 +14,8 @@ function App() {
   const [activeView, setActiveView] = useState('overview');
   const [openPortal, setOpenPortal] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fetchKey, setFetchKey] = useState(0); // increment to trigger an immediate re-fetch
+  const [simCounts, setSimCounts] = useState({ devices: 12, fogNodes: 5 });
 
   /* ─── Live state ─── */
   const [deviceState, setDeviceState] = useState(() =>
@@ -115,16 +117,67 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (MOCK_MODE) {
-      const generateMockTick = makeMockGenerator();
-      const i = setInterval(() => handleData(generateMockTick()), 1200);
-      return () => clearInterval(i);
-    }
-    // Real path: socket.io-client.
-    // const socket = io(SOCKET_URL);
-    // socket.on('fog-data', handleData);
-    // return () => socket.disconnect();
-  }, [handleData]);
+    const fetchSimData = async () => {
+      try {
+        const res = await fetch('http://localhost:5000');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        // Map cpu_delays keys (FOG-01 or node name like "Alpha") → node IDs
+        const nodeCpuMap = {};
+        if (raw.cpu_delays && typeof raw.cpu_delays === 'object') {
+          Object.entries(raw.cpu_delays).forEach(([key, val]) => {
+            const node = FOG_NODES.find((n) => n.id === key || n.name === key);
+            if (node) nodeCpuMap[node.id] = +val;
+          });
+        }
+
+        // Map network_usage → per-node bandwidth
+        // Scalar: apply to all nodes. Object: map by node id or name.
+        const bandwidthMap = {};
+        if (typeof raw.network_usage === 'number') {
+          FOG_NODES.forEach((n) => { bandwidthMap[n.id] = raw.network_usage; });
+        } else if (raw.network_usage && typeof raw.network_usage === 'object') {
+          Object.entries(raw.network_usage).forEach(([key, val]) => {
+            const node = FOG_NODES.find((n) => n.id === key || n.name === key);
+            if (node) bandwidthMap[node.id] = +val;
+          });
+        }
+
+        // Pick a random device to anchor this tick's device-state update
+        const dev = DEVICES[Math.floor(Math.random() * DEVICES.length)];
+
+        // loop_delay is ms-per-loop → invert to tasks/sec
+        const tasksPerSec = raw.loop_delay > 0
+          ? Math.round(1000 / raw.loop_delay)
+          : 200;
+
+        handleData({
+          deviceId:    dev.id,
+          latency:     raw.execution_time ?? 45,
+          cpuUsage:    nodeCpuMap[dev.fogNode] ?? 50,
+          fogNode:     dev.fogNode,
+          timestamp:   Date.now(),
+          tasksPerSec,
+          bandwidth:   Object.keys(bandwidthMap).length > 0 ? bandwidthMap : undefined,
+          nodeCpu:     Object.keys(nodeCpuMap).length > 0 ? nodeCpuMap : undefined,
+        });
+
+        if (raw.num_devices != null || raw.num_fog_nodes != null) {
+          setSimCounts((prev) => ({
+            devices:  raw.num_devices  != null ? raw.num_devices  : prev.devices,
+            fogNodes: raw.num_fog_nodes != null ? raw.num_fog_nodes : prev.fogNodes,
+          }));
+        }
+      } catch (err) {
+        console.error('[FogWatch] fetch failed:', err.message);
+      }
+    };
+
+    fetchSimData(); // immediate first tick
+    const id = setInterval(fetchSimData, 5000);
+    return () => clearInterval(id);
+  }, [handleData, fetchKey]); // fetchKey bump restarts the interval with an immediate call
 
   /* ─── Derived KPIs ─── */
   useEffect(() => {
@@ -132,14 +185,15 @@ function App() {
     const avgLat = lat.reduce((a, b) => a + b, 0) / lat.length;
     const cpus = Object.values(nodeCpu);
     const avgCpu = cpus.reduce((a, b) => a + b, 0) / cpus.length;
-    const active = Object.values(deviceState).filter((d) => d.status !== 'OFFLINE').length;
+    // Prefer server-reported device count; fall back to local status derivation
+    const active = simCounts.devices ?? Object.values(deviceState).filter((d) => d.status !== 'OFFLINE').length;
     setKpis((prev) => ({
       ...prev,
       latency: prev.latency.v !== +avgLat.toFixed(1) ? { v: +avgLat.toFixed(1), prev: prev.latency.v } : prev.latency,
       cpu:     prev.cpu.v     !== +avgCpu.toFixed(1) ? { v: +avgCpu.toFixed(1),  prev: prev.cpu.v     } : prev.cpu,
       active:  prev.active.v  !== active             ? { v: active,              prev: prev.active.v  } : prev.active,
     }));
-  }, [deviceState, nodeCpu]);
+  }, [deviceState, nodeCpu, simCounts]);
 
   /* ─── Actions ─── */
   const handleReset = useCallback(() => {
@@ -223,6 +277,7 @@ function App() {
             nodeCpu={nodeCpu}
             alertCount={alerts.length}
             onOpenNode={() => setOpenPortal('topology')}
+            simCounts={simCounts}
           />
           <Main
             activeView={activeView}
@@ -231,6 +286,8 @@ function App() {
             alerts={alerts} logs={logs}
             onOpenPortal={setOpenPortal}
             onExport={handleExport} onReset={handleReset}
+            onSimRun={() => setFetchKey((k) => k + 1)}
+            simCounts={simCounts}
           />
         </div>
 
@@ -279,7 +336,7 @@ function App() {
 function Main({
   activeView, kpis, deviceState, nodeCpu, bandwidth,
   latencySeries, tasksSeries, alerts, logs,
-  onOpenPortal, onExport, onReset,
+  onOpenPortal, onExport, onReset, onSimRun, simCounts,
 }) {
   const stagger = (i) => ({
     initial: { opacity: 0, y: 8 },
@@ -331,6 +388,7 @@ function Main({
           latencySeries={latencySeries} tasksSeries={tasksSeries}
           alerts={alerts} logs={logs}
           onOpenPortal={onOpenPortal} stagger={stagger}
+          onSimRun={onSimRun} simCounts={simCounts}
         />
       )}
       {activeView === 'fognodes'  && <FogNodesView nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
@@ -344,13 +402,17 @@ function Main({
 }
 
 /* ─────────────────────────  OVERVIEW (default)  ───────────────────────── */
-function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, tasksSeries, alerts, logs, onOpenPortal, stagger }) {
+function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, tasksSeries, alerts, logs, onOpenPortal, stagger, onSimRun, simCounts }) {
   return (
     <>
+      <motion.div {...stagger(0)} className="mb-6">
+        <SimConfigCard onRun={onSimRun}/>
+      </motion.div>
+
       <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
         <KpiCard col={3} id="latency" label="AVG LATENCY"    value={kpis.latency.v} prev={kpis.latency.prev} unit="ms"  decimals={1} betterDirection="down" onOpen={onOpenPortal}/>
         <KpiCard col={3} id="cpu"     label="AVG CPU"        value={kpis.cpu.v}     prev={kpis.cpu.prev}     unit="%"   decimals={1} betterDirection="down" onOpen={onOpenPortal}/>
-        <KpiCard col={3} id="active"  label="ACTIVE DEVICES" value={kpis.active.v}  prev={kpis.active.prev}  unit="/ 12" decimals={0} betterDirection="up"   onOpen={onOpenPortal}/>
+        <KpiCard col={3} id="active"  label="ACTIVE DEVICES" value={kpis.active.v}  prev={kpis.active.prev}  unit={`/ ${simCounts.devices}`} decimals={0} betterDirection="up"   onOpen={onOpenPortal}/>
         <KpiCard col={3} id="tasks"   label="TASKS / SEC"    value={kpis.tasks.v}   prev={kpis.tasks.prev}   unit="t/s" decimals={0} betterDirection="up"   onOpen={onOpenPortal}/>
       </motion.div>
 

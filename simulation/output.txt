@@ -1,0 +1,515 @@
+Cluster formation : Parent node : proxy-server-4 -> cluster Nodes : L2-0, 
+Parent node : proxy-server-3 -> cluster Nodes : L2-0, 
+Parent node : proxy-server-0 -> cluster Nodes : L2-0, 
+Parent node : proxy-server-2 -> cluster Nodes : L2-0, 
+Parent node : proxy-server-1 -> cluster Nodes : L2-0, 
+
+Routing Table : 
+cloud : {cloud=cloud, m-0-1=proxy-server-4, proxy-server-4=proxy-server-4, proxy-server-3=proxy-server-3, m-0-0=proxy-server-4, proxy-server-0=proxy-server-0, L2-0=proxy-server-4, proxy-server-2=proxy-server-2, proxy-server-1=proxy-server-1}
+m-0-1 : {cloud=L2-0, m-0-1=m-0-1, proxy-server-4=L2-0, proxy-server-3=L2-0, m-0-0=L2-0, proxy-server-0=L2-0, L2-0=L2-0, proxy-server-2=L2-0, proxy-server-1=L2-0}
+proxy-server-4 : {cloud=cloud, m-0-1=L2-0, proxy-server-4=proxy-server-4, proxy-server-3=cloud, m-0-0=L2-0, proxy-server-0=cloud, L2-0=L2-0, proxy-server-2=cloud, proxy-server-1=cloud}
+proxy-server-3 : {cloud=cloud, m-0-1=cloud, proxy-server-4=cloud, proxy-server-3=proxy-server-3, m-0-0=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud}
+m-0-0 : {cloud=L2-0, m-0-1=L2-0, proxy-server-4=L2-0, proxy-server-3=L2-0, m-0-0=m-0-0, proxy-server-0=L2-0, L2-0=L2-0, proxy-server-2=L2-0, proxy-server-1=L2-0}
+proxy-server-0 : {cloud=cloud, m-0-1=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-0=proxy-server-0, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud}
+L2-0 : {cloud=proxy-server-4, m-0-1=m-0-1, proxy-server-4=proxy-server-4, proxy-server-3=proxy-server-4, m-0-0=m-0-0, proxy-server-0=proxy-server-4, L2-0=L2-0, proxy-server-2=proxy-server-4, proxy-server-1=proxy-server-4}
+proxy-server-2 : {cloud=cloud, m-0-1=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=proxy-server-2, proxy-server-1=cloud}
+proxy-server-1 : {cloud=cloud, m-0-1=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=proxy-server-1}
+
+
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement Algorithm Completed. Time : 5.371667
+L2-0 : ECGFeature_Extractor , 
+
+Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement Algorithm Completed. Time : 0.10625
+L2-0 : ECGFeature_Extractor , 
+
+Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement Algorithm Completed. Time : 0.09025
+L2-0 : ECGFeature_Extractor , 
+
+Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement Algorithm Completed. Time : 0.093083
+L2-0 : ECGFeature_Extractor , 
+
+Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement of operator ECGFeature_Extractor on device L2-0 successful.
+Placement Algorithm Completed. Time : 0.08925
+L2-0 : ECGFeature_Extractor , 
+
+Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:6) for microservice :ECGFeature_Extractor , destDevice : 5
+Service Discovery Info ADDED (device:9) for microservice :ECGFeature_Extractor , destDevice : 5
+Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:14) for microservice :ECGFeature_Extractor , destDevice : 13
+Service Discovery Info ADDED (device:17) for microservice :ECGFeature_Extractor , destDevice : 13
+Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:22) for microservice :ECGFeature_Extractor , destDevice : 21
+Service Discovery Info ADDED (device:25) for microservice :ECGFeature_Extractor , destDevice : 21
+Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:30) for microservice :ECGFeature_Extractor , destDevice : 29
+Service Discovery Info ADDED (device:33) for microservice :ECGFeature_Extractor , destDevice : 29
+Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:38) for microservice :ECGFeature_Extractor , destDevice : 37
+Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 37
+Placement Algorithm Completed. Time : 0.037417
+
+Placement Algorithm Completed. Time : 0.031167
+
+Placement Algorithm Completed. Time : 0.030167
+
+Placement Algorithm Completed. Time : 0.029083
+
+Placement Algorithm Completed. Time : 0.031125
+
+Service Discovery Info ADDED (device:6) for microservice :ECGFeature_Extractor , destDevice : 5
+Service Discovery Info ADDED (device:9) for microservice :ECGFeature_Extractor , destDevice : 5
+Service Discovery Info ADDED (device:14) for microservice :ECGFeature_Extractor , destDevice : 13
+Service Discovery Info ADDED (device:17) for microservice :ECGFeature_Extractor , destDevice : 13
+Service Discovery Info ADDED (device:22) for microservice :ECGFeature_Extractor , destDevice : 21
+Service Discovery Info ADDED (device:25) for microservice :ECGFeature_Extractor , destDevice : 21
+Service Discovery Info ADDED (device:30) for microservice :ECGFeature_Extractor , destDevice : 29
+Service Discovery Info ADDED (device:33) for microservice :ECGFeature_Extractor , destDevice : 29
+Service Discovery Info ADDED (device:38) for microservice :ECGFeature_Extractor , destDevice : 37
+Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 37
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Information Missing
+Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+=========================================
+============== RESULTS ==================
+=========================================
+EXECUTION TIME : 248
+=========================================
+APPLICATION LOOP DELAYS
+=========================================
+[ECG, client, ECGFeature_Extractor, client, DISPLAY] ---> 52.960674747474826
+=========================================
+TUPLE CPU EXECUTION DELAY
+=========================================
+ECG_FEATURE_ANALYSIS ---> 0.1281647135415962
+ECG ---> 4.499999717076619
+_SENSOR ---> 2.581358309752341
+=========================================
+cloud : Energy Consumed = 2664000.0
+proxy-server-0 : Energy Consumed = 166866.59999999995
+L2-0 : Energy Consumed = 192423.84919020013
+m-0-0 : Energy Consumed = 174659.8242000002
+m-0-1 : Energy Consumed = 174674.62592000028
+cloud : Energy Consumed = 2664000.0
+proxy-server-1 : Energy Consumed = 166866.59999999995
+L2-0 : Energy Consumed = 179220.10953199895
+m-0-0 : Energy Consumed = 174642.75573333327
+m-0-1 : Energy Consumed = 174653.02735333395
+cloud : Energy Consumed = 2664000.0
+proxy-server-2 : Energy Consumed = 166866.59999999995
+L2-0 : Energy Consumed = 191817.58470106678
+m-0-0 : Energy Consumed = 174702.729506667
+m-0-1 : Energy Consumed = 174666.60408000028
+cloud : Energy Consumed = 2664000.0
+proxy-server-3 : Energy Consumed = 166866.59999999995
+L2-0 : Energy Consumed = 179097.23423399913
+m-0-0 : Energy Consumed = 174680.81535999995
+m-0-1 : Energy Consumed = 174678.40609333396
+cloud : Energy Consumed = 2664000.0
+proxy-server-4 : Energy Consumed = 166866.59999999995
+L2-0 : Energy Consumed = 192299.49173880016
+m-0-0 : Energy Consumed = 174702.72950666698
+m-0-1 : Energy Consumed = 174678.77936000028
+
+Cost of execution in cloud = 0.0
+Total network usage = 38630.0
+=========================================
+APPLICATION QOS SATISFACTION
+=========================================
+Makespan ---> NaN
