@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1440" />
+    <title>FogWatch — System Overview</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Geist', 'ui-sans-serif', 'system-ui'],
+              mono: ['"Geist Mono"', 'ui-monospace', 'monospace'],
+            },
+            colors: {
+              bg: '#0A0A0B',
+              surface: '#131316',
+              surface2: '#17171B',
+              line: '#1F1F23',
+              line2: '#2A2A30',
+              text: '#EDEDEF',
+              dim: '#8B8B92',
+              muted: '#4A4A52',
+              accent: '#00DC82',
+              warn: '#FFB224',
+              crit: '#E5484D',
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      html,
+      body {
+        background: #0a0a0b;
+        color: #ededef;
+        font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
+        font-feature-settings: 'ss01', 'cv01';
+        -webkit-font-smoothing: antialiased;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      .tnum {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1, 'cv01' 1;
+      }
+      /* Scrollbars — invisible but functional */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #2a2a30;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      /* Recharts overrides */
+      .recharts-cartesian-axis-tick text {
+        fill: #4a4a52;
+        font-family: 'Geist Mono', ui-monospace, monospace;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+      }
+      .recharts-cartesian-grid line {
+        stroke: #1f1f23;
+      }
+      .recharts-tooltip-wrapper:focus {
+        outline: none;
+      }
+      .recharts-surface {
+        overflow: visible;
+      }
+    </style>
+
+    <!-- React 18 -->
+    <script
+      src="https://unpkg.com/react@18.3.1/umd/react.development.js"
+      integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"
+      integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"
+      integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- Recharts (UMD requires PropTypes) -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+
+    <!-- Framer Motion (UMD) -->
+    <script src="https://unpkg.com/framer-motion@11.3.19/dist/framer-motion.js"></script>
+  </head>
+  <body class="bg-bg text-text">
+    <div id="root"></div>
+    <script>
+      // Fetch each JSX file as text and concatenate before Babel-transforming.
+      // This avoids sandbox restrictions on <script src="...type=text/babel">.
+      (async () => {
+        const files = [
+          'core.jsx',       // constants, primitives, icons, mock generator
+          'panels.jsx',     // dashboard panels (KPI, charts, alerts, etc.)
+          'portals.jsx',    // 9 portal views + command palette
+          'intro.jsx',      // intro sequence
+          'App.jsx',        // App + Dashboard + mount
+        ];
+        try {
+          let combined = '';
+          for (const f of files) {
+            const r = await fetch(f);
+            combined += '\n;' + await r.text();
+          }
+          const out = Babel.transform(combined, { presets: ['react'] }).code;
+          const s = document.createElement('script');
+          s.text = out;
+          document.body.appendChild(s);
+        } catch (e) {
+          console.error('Failed to load app sources', e);
+          document.getElementById('root').innerHTML =
+            '<div style="padding:40px;font-family:monospace;color:#E5484D">' +
+            '<strong>Error loading FogWatch</strong><br><br>' +
+            'This app must be served over HTTP (not opened as a file://).<br>' +
+            'Run: <code>npx serve .</code> or <code>python3 -m http.server</code>' +
+            '</div>';
+        }
+      })();
+    </script>
+  </body>
+</html>

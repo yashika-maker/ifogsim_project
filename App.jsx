@@ -1,0 +1,486 @@
+/* FogWatch — App orchestrator
+ * Wires data pipeline, state, command palette, portal routing.
+ * --------------------------------------------------------------------------
+ * MOCK_MODE = true   →  generateMockTick() drives handleData() every 1200ms
+ * MOCK_MODE = false  →  io(SOCKET_URL).on('fog-data', handleData)
+ * Both paths emit the same shape: {deviceId, latency, cpuUsage, fogNode, timestamp}
+ * --------------------------------------------------------------------------*/
+
+function App() {
+  /* ─── UI state ─── */
+  const [showIntro, setShowIntro] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [now, setNow] = useState(new Date());
+  const [activeView, setActiveView] = useState('overview');
+  const [openPortal, setOpenPortal] = useState(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  /* ─── Live state ─── */
+  const [deviceState, setDeviceState] = useState(() =>
+    Object.fromEntries(DEVICES.map((d) => [d.id, {
+      latency: 40 + Math.random() * 20,
+      cpuUsage: 30 + Math.random() * 30,
+      lastSeen: Date.now(),
+      status: 'ACTIVE',
+    }]))
+  );
+  const [nodeCpu, setNodeCpu] = useState(() =>
+    Object.fromEntries(FOG_NODES.map((n) => [n.id, 40 + Math.random() * 30]))
+  );
+  const [bandwidth, setBandwidth] = useState(() =>
+    Object.fromEntries(FOG_NODES.map((n) => [n.id, 30 + Math.random() * 50]))
+  );
+  const [latencySeries, setLatencySeries] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => ({ t: i, v: 40 + Math.sin(i * 0.4) * 12 }))
+  );
+  const [tasksSeries, setTasksSeries] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => ({ t: i, v: 200 + Math.sin(i * 0.2) * 50 }))
+  );
+  const [kpis, setKpis] = useState({
+    latency: { v: 47, prev: 47 },
+    cpu:     { v: 51, prev: 51 },
+    active:  { v: 12, prev: 12 },
+    tasks:   { v: 220, prev: 220 },
+  });
+  const [alerts, setAlerts] = useState([]);
+  const [logs, setLogs] = useState([]);
+
+  /* ─── Refs ─── */
+  const tickRef = useRef(0);
+  const logIdRef = useRef(0);
+  const alertIdRef = useRef(0);
+  const pausedRef = useRef(paused);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+  /* ─── Clock ─── */
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(i);
+  }, []);
+
+  /* ─── Data pipeline (mock OR socket) ─── */
+  const handleData = useCallback((d) => {
+    if (pausedRef.current) return;
+    tickRef.current += 1;
+
+    setDeviceState((prev) => ({
+      ...prev,
+      [d.deviceId]: {
+        latency: d.latency,
+        cpuUsage: d.cpuUsage,
+        lastSeen: d.timestamp,
+        status: d.latency > 130 ? 'WARNING' : d.cpuUsage > 90 ? 'WARNING' : 'ACTIVE',
+      },
+    }));
+
+    if (d.nodeCpu) {
+      setNodeCpu((prev) => ({ ...prev, ...d.nodeCpu }));
+    } else {
+      setNodeCpu((prev) => ({ ...prev, [d.fogNode]: prev[d.fogNode] * 0.7 + d.cpuUsage * 0.3 }));
+    }
+
+    if (d.bandwidth) setBandwidth((prev) => ({ ...prev, ...d.bandwidth }));
+
+    setLatencySeries((prev) => prev.slice(1).concat({ t: tickRef.current, v: d.latency }));
+    const tps = d.tasksPerSec ?? Math.round(200 + Math.random() * 100);
+    setTasksSeries((prev) => prev.slice(1).concat({ t: tickRef.current, v: tps }));
+
+    setKpis((prev) => ({ ...prev, tasks: { v: tps, prev: prev.tasks.v } }));
+
+    if (d.latency > 100) {
+      const critical = d.latency > 130;
+      setAlerts((prev) => [{
+        id: ++alertIdRef.current,
+        tone: critical ? 'red' : 'yellow',
+        severity: critical ? 'CRITICAL' : 'WARNING',
+        msg: critical
+          ? `Latency spike on ${d.deviceId} via ${d.fogNode} — ${d.latency.toFixed(0)}ms`
+          : `Elevated latency from ${d.deviceId} — ${d.latency.toFixed(0)}ms`,
+        ts: d.timestamp,
+      }, ...prev].slice(0, 6));
+    }
+
+    const tpls = [
+      { lvl: 'INFO', m: `Task dispatched to ${d.fogNode} from ${d.deviceId}` },
+      { lvl: 'INFO', m: `Heartbeat received from ${d.deviceId}` },
+      { lvl: 'INFO', m: `${d.fogNode} reported CPU=${d.cpuUsage}% latency=${d.latency.toFixed(1)}ms` },
+      { lvl: 'INFO', m: `Tuple <${d.deviceId}::sensor> handled by ${d.fogNode}` },
+    ];
+    if (d.latency > 130) tpls.push({ lvl: 'ERROR', m: `Latency violation on ${d.deviceId} via ${d.fogNode}` });
+    else if (d.latency > 100) tpls.push({ lvl: 'WARN', m: `Degraded link to ${d.deviceId}` });
+    if (d.cpuUsage > 90) tpls.push({ lvl: 'WARN', m: `${d.fogNode} CPU saturation (${d.cpuUsage}%)` });
+
+    const pick = tpls[Math.floor(Math.random() * tpls.length)];
+    setLogs((prev) => [...prev.slice(-80), { id: ++logIdRef.current, ...pick, ts: d.timestamp }]);
+  }, []);
+
+  useEffect(() => {
+    if (MOCK_MODE) {
+      const generateMockTick = makeMockGenerator();
+      const i = setInterval(() => handleData(generateMockTick()), 1200);
+      return () => clearInterval(i);
+    }
+    // Real path: socket.io-client.
+    // const socket = io(SOCKET_URL);
+    // socket.on('fog-data', handleData);
+    // return () => socket.disconnect();
+  }, [handleData]);
+
+  /* ─── Derived KPIs ─── */
+  useEffect(() => {
+    const lat = Object.values(deviceState).map((d) => d.latency);
+    const avgLat = lat.reduce((a, b) => a + b, 0) / lat.length;
+    const cpus = Object.values(nodeCpu);
+    const avgCpu = cpus.reduce((a, b) => a + b, 0) / cpus.length;
+    const active = Object.values(deviceState).filter((d) => d.status !== 'OFFLINE').length;
+    setKpis((prev) => ({
+      ...prev,
+      latency: prev.latency.v !== +avgLat.toFixed(1) ? { v: +avgLat.toFixed(1), prev: prev.latency.v } : prev.latency,
+      cpu:     prev.cpu.v     !== +avgCpu.toFixed(1) ? { v: +avgCpu.toFixed(1),  prev: prev.cpu.v     } : prev.cpu,
+      active:  prev.active.v  !== active             ? { v: active,              prev: prev.active.v  } : prev.active,
+    }));
+  }, [deviceState, nodeCpu]);
+
+  /* ─── Actions ─── */
+  const handleReset = useCallback(() => {
+    setAlerts([]); setLogs([]); tickRef.current = 0;
+    setLatencySeries(Array.from({ length: 30 }, (_, i) => ({ t: i, v: 45 })));
+    setTasksSeries(Array.from({ length: 30 }, (_, i) => ({ t: i, v: 220 })));
+  }, []);
+
+  const handleExport = useCallback(() => {
+    const rows = [
+      ['Device', 'Type', 'Fog Node', 'Latency (ms)', 'CPU (%)', 'Status', 'Last Seen'],
+      ...DEVICES.map((d) => {
+        const s = deviceState[d.id];
+        return [d.id, d.type, d.fogNode, s.latency.toFixed(1), s.cpuUsage, s.status, new Date(s.lastSeen).toISOString()];
+      }),
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `fogwatch-${Date.now()}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }, [deviceState]);
+
+  /* ─── Keyboard shortcuts ─── */
+  useEffect(() => {
+    const onKey = (e) => {
+      const inField = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (inField || paletteOpen || openPortal) return;
+      if (e.code === 'Space') { e.preventDefault(); setPaused((p) => !p); }
+      else if (e.key.toLowerCase() === 'r') { handleReset(); }
+      else if (e.key.toLowerCase() === 'e') { handleExport(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paletteOpen, openPortal, handleReset, handleExport]);
+
+  /* ─── Command palette actions ─── */
+  const paletteActions = useMemo(() => [
+    { id: 'open-latency',   label: 'Open Latency Deep Dive',   icon: I.activity, run: () => setOpenPortal('latency') },
+    { id: 'open-topology',  label: 'Open Network Topology',    icon: I.network,  run: () => setOpenPortal('topology') },
+    { id: 'open-cpu',       label: 'Open Compute Distribution',icon: I.cpu,      run: () => setOpenPortal('cpu') },
+    { id: 'open-tasks',     label: 'Open Task Pipeline',       icon: I.zap,      run: () => setOpenPortal('tasks') },
+    { id: 'open-alerts',    label: 'Open Alert Center',        icon: I.bell,     run: () => setOpenPortal('alerts') },
+    { id: 'open-bandwidth', label: 'Open Network Throughput',  icon: I.gauge,    run: () => setOpenPortal('bandwidth') },
+    { id: 'open-logs',      label: 'Open System Logs',         icon: I.terminal, run: () => setOpenPortal('logs') },
+    { id: 'open-devices',   label: 'Open Connected Devices',   icon: I.cpu,      run: () => setOpenPortal('devices') },
+    { id: 'pause',          label: paused ? 'Resume simulation' : 'Pause simulation', icon: paused ? I.play : I.pause, shortcut: 'SPC', run: () => setPaused((p) => !p) },
+    { id: 'reset',          label: 'Reset simulation',         icon: I.reset,    shortcut: 'R',  run: handleReset },
+    { id: 'export',         label: 'Export devices CSV',       icon: I.download, shortcut: 'E',  run: handleExport },
+    { id: 'view-overview',  label: 'View — Overview',          icon: I.grid,     run: () => setActiveView('overview') },
+    { id: 'view-fognodes',  label: 'View — Fog Nodes',         icon: I.network,  run: () => setActiveView('fognodes') },
+    { id: 'view-devices',   label: 'View — Devices',           icon: I.cpu,      run: () => setActiveView('devices') },
+    { id: 'view-security',  label: 'View — Security',          icon: I.shield,   run: () => setActiveView('security') },
+    { id: 'view-analytics', label: 'View — Analytics',         icon: I.chart,    run: () => setActiveView('analytics') },
+  ], [paused, handleReset, handleExport]);
+
+  /* ─── Render ─── */
+  return (
+    <>
+      <AnimatePresence>
+        {showIntro && <IntroSequence key="intro" onComplete={() => setShowIntro(false)} />}
+      </AnimatePresence>
+
+      <div className="min-h-screen w-full bg-bg text-text font-sans">
+        <Header
+          now={now} paused={paused}
+          onPause={() => setPaused((p) => !p)}
+          onReset={handleReset}
+          onCommandPalette={() => setPaletteOpen(true)}
+        />
+        <div className="flex" style={{ minHeight: 'calc(100vh - 56px)' }}>
+          <Sidebar
+            activeView={activeView}
+            onView={setActiveView}
+            nodeCpu={nodeCpu}
+            alertCount={alerts.length}
+            onOpenNode={() => setOpenPortal('topology')}
+          />
+          <Main
+            activeView={activeView}
+            kpis={kpis} deviceState={deviceState} nodeCpu={nodeCpu}
+            bandwidth={bandwidth} latencySeries={latencySeries} tasksSeries={tasksSeries}
+            alerts={alerts} logs={logs}
+            onOpenPortal={setOpenPortal}
+            onExport={handleExport} onReset={handleReset}
+          />
+        </div>
+
+        {paused && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            transition={{ duration: 0.2, ease: EASE }}
+            className="fixed bottom-6 left-1/2 z-30 -translate-x-1/2 inline-flex items-center gap-2 h-9 px-4 rounded-full border border-line2 bg-surface"
+            style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
+          >
+            <span className="w-2 h-2 rounded-full bg-warn"/>
+            <span className="text-[11px] font-mono tracking-[0.15em] text-text font-medium">SIMULATION PAUSED</span>
+            <span className="text-[10px] font-mono text-muted">Press SPACE to resume</span>
+          </motion.div>
+        )}
+      </div>
+
+      {/* ── Portals ── */}
+      <AnimatePresence>
+        {openPortal === 'latency' &&
+          <LatencyPortal key="latency" data={latencySeries} deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'topology' &&
+          <TopologyPortal key="topology" nodeCpu={nodeCpu} deviceState={deviceState} bandwidth={bandwidth} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'cpu' &&
+          <CpuPortal key="cpu" nodeCpu={nodeCpu} deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'tasks' &&
+          <TasksPortal key="tasks" data={tasksSeries} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'alerts' &&
+          <AlertsPortal key="alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'bandwidth' &&
+          <BandwidthPortal key="bandwidth" bandwidth={bandwidth} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'logs' &&
+          <LogsPortal key="logs" logs={logs} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'devices' &&
+          <DevicesPortal key="devices" deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+        {openPortal && openPortal.startsWith('kpi-') &&
+          <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} onClose={() => setOpenPortal(null)}/>}
+      </AnimatePresence>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions}/>
+    </>
+  );
+}
+
+/* ─────────────────────────  MAIN (dashboard body)  ───────────────────────── */
+function Main({
+  activeView, kpis, deviceState, nodeCpu, bandwidth,
+  latencySeries, tasksSeries, alerts, logs,
+  onOpenPortal, onExport, onReset,
+}) {
+  const stagger = (i) => ({
+    initial: { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.4, delay: 0.03 * i, ease: EASE },
+  });
+
+  const titles = {
+    overview: 'System Overview',
+    fognodes: 'Fog Nodes',
+    devices: 'Devices',
+    security: 'Security',
+    analytics: 'Analytics',
+  };
+
+  return (
+    <main className="flex-1 min-w-0 px-6 py-6 max-w-[1280px]">
+      {/* Page header */}
+      <motion.div {...stagger(0)} className="flex items-end justify-between mb-5">
+        <div>
+          <h1 className="text-[22px] font-extrabold tracking-tight leading-none">{titles[activeView]}</h1>
+          <div className="text-[10px] font-mono text-muted tracking-[0.15em] mt-2 flex items-center gap-2">
+            <span>SESSION</span><span className="text-line">·</span>
+            <span>iFogSim v2</span><span className="text-line">·</span>
+            <span className="text-accent">LIVE</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onExport}
+            className="h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-medium rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
+            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+          >
+            <span className="opacity-80">{I.download}</span>
+            Export CSV
+          </button>
+          <button
+            onClick={onReset}
+            className="h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-medium rounded-[6px] bg-accent text-[#0A1A12] hover:brightness-110 transition-all duration-150"
+          >
+            Reset Sim
+          </button>
+        </div>
+      </motion.div>
+
+      {activeView === 'overview' && (
+        <OverviewView
+          kpis={kpis} deviceState={deviceState} nodeCpu={nodeCpu} bandwidth={bandwidth}
+          latencySeries={latencySeries} tasksSeries={tasksSeries}
+          alerts={alerts} logs={logs}
+          onOpenPortal={onOpenPortal} stagger={stagger}
+        />
+      )}
+      {activeView === 'fognodes'  && <FogNodesView nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
+      {activeView === 'devices'   && <DevicesView deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
+      {activeView === 'security'  && <PlaceholderView title="Security" subtitle="Threat detection · access logs · attack surface" stagger={stagger}/>}
+      {activeView === 'analytics' && <PlaceholderView title="Analytics" subtitle="Historical trends · forecasting · anomaly detection" stagger={stagger}/>}
+
+      <div className="h-6"/>
+    </main>
+  );
+}
+
+/* ─────────────────────────  OVERVIEW (default)  ───────────────────────── */
+function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, tasksSeries, alerts, logs, onOpenPortal, stagger }) {
+  return (
+    <>
+      <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
+        <KpiCard col={3} id="latency" label="AVG LATENCY"    value={kpis.latency.v} prev={kpis.latency.prev} unit="ms"  decimals={1} betterDirection="down" onOpen={onOpenPortal}/>
+        <KpiCard col={3} id="cpu"     label="AVG CPU"        value={kpis.cpu.v}     prev={kpis.cpu.prev}     unit="%"   decimals={1} betterDirection="down" onOpen={onOpenPortal}/>
+        <KpiCard col={3} id="active"  label="ACTIVE DEVICES" value={kpis.active.v}  prev={kpis.active.prev}  unit="/ 12" decimals={0} betterDirection="up"   onOpen={onOpenPortal}/>
+        <KpiCard col={3} id="tasks"   label="TASKS / SEC"    value={kpis.tasks.v}   prev={kpis.tasks.prev}   unit="t/s" decimals={0} betterDirection="up"   onOpen={onOpenPortal}/>
+      </motion.div>
+
+      <div className="grid grid-cols-12 gap-6 mb-6">
+        <motion.div {...stagger(2)} className="col-span-8"><LatencyCard data={latencySeries} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(3)} className="col-span-4"><TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal}/></motion.div>
+      </div>
+
+      <div className="grid grid-cols-12 gap-6 mb-6">
+        <motion.div {...stagger(4)} className="col-span-6"><CpuPerNodeCard nodeCpu={nodeCpu} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(5)} className="col-span-6"><TasksRateCard data={tasksSeries} onOpen={onOpenPortal}/></motion.div>
+      </div>
+
+      <div className="grid grid-cols-12 gap-6 mb-6">
+        <motion.div {...stagger(6)} className="col-span-4"><AlertsCard alerts={alerts} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(7)} className="col-span-4"><BandwidthCard bandwidth={bandwidth} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(8)} className="col-span-4"><TerminalCard logs={logs} onOpen={onOpenPortal}/></motion.div>
+      </div>
+
+      <motion.div {...stagger(9)}>
+        <DevicesTable deviceState={deviceState} onOpen={onOpenPortal}/>
+      </motion.div>
+    </>
+  );
+}
+
+/* ─────────────────────────  FOG NODES VIEW  ───────────────────────── */
+function FogNodesView({ nodeCpu, bandwidth, deviceState, onOpenPortal, stagger }) {
+  return (
+    <>
+      <motion.div {...stagger(1)} className="mb-6">
+        <TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal}/>
+      </motion.div>
+      <motion.div {...stagger(2)} className="grid grid-cols-1 gap-4">
+        {FOG_NODES.map((n, i) => {
+          const cpu = nodeCpu[n.id] ?? 0;
+          const bw = bandwidth[n.id] ?? 0;
+          const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+          const devices = DEVICES.filter((d) => d.fogNode === n.id);
+          return (
+            <Card key={n.id} padding={20}>
+              <div className="grid grid-cols-12 gap-6 items-center">
+                <div className="col-span-3">
+                  <div className="flex items-center gap-2.5 mb-1">
+                    <span className="w-2 h-2 rounded-full" style={{ background: tone, boxShadow: `0 0 0 3px ${tone}22` }}/>
+                    <h3 className="text-[15px] font-semibold">{n.name}</h3>
+                    <Pill tone="neutral">{n.role.toUpperCase()}</Pill>
+                  </div>
+                  <div className="text-[10px] font-mono text-muted tracking-[0.15em]">{n.id}</div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-[9px] font-mono text-muted tracking-[0.15em]">CPU</div>
+                  <div className="text-[20px] font-mono font-extrabold tnum" style={{ color: tone }}>
+                    <AnimatedNumber value={cpu}/><span className="text-[11px] text-muted">%</span>
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-[9px] font-mono text-muted tracking-[0.15em]">BANDWIDTH</div>
+                  <div className="text-[20px] font-mono font-extrabold tnum text-text">
+                    <AnimatedNumber value={bw}/><span className="text-[11px] text-muted ml-1">Mbps</span>
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-[9px] font-mono text-muted tracking-[0.15em]">DEVICES</div>
+                  <div className="text-[20px] font-mono font-extrabold tnum text-text">{devices.length}</div>
+                </div>
+                <div className="col-span-3 flex justify-end">
+                  <div className="flex flex-wrap gap-1 justify-end">
+                    {devices.map((d) => (
+                      <span key={d.id} className="text-[10px] font-mono tnum text-dim border border-line bg-bg px-1.5 py-0.5 rounded-[4px]">{d.id}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </motion.div>
+    </>
+  );
+}
+
+/* ─────────────────────────  DEVICES VIEW  ───────────────────────── */
+function DevicesView({ deviceState, onOpenPortal, stagger }) {
+  return (
+    <>
+      <motion.div {...stagger(1)} className="grid grid-cols-4 gap-4 mb-6">
+        {DEVICES.map((d) => {
+          const s = deviceState[d.id];
+          const tone = s.status === 'WARNING' ? 'yellow' : 'green';
+          const color = s.latency > 100 ? '#FFB224' : '#00DC82';
+          return (
+            <Card key={d.id} padding={16}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="font-mono tnum text-[12px] text-text">{d.id}</div>
+                <Pill tone={tone} dot>{s.status}</Pill>
+              </div>
+              <div className="text-[14px] font-medium mb-1">{d.type}</div>
+              <div className="text-[10px] font-mono text-muted tracking-[0.1em] mb-3">{d.fogNode}</div>
+              <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
+                <div>
+                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">LAT</div>
+                  <div className="text-[16px] font-mono font-extrabold tnum" style={{ color }}>{s.latency.toFixed(1)}<span className="text-[10px] text-muted ml-0.5">ms</span></div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">CPU</div>
+                  <div className="text-[16px] font-mono font-extrabold tnum text-text">{Math.round(s.cpuUsage)}<span className="text-[10px] text-muted ml-0.5">%</span></div>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </motion.div>
+    </>
+  );
+}
+
+/* ─────────────────────────  PLACEHOLDER VIEW  ───────────────────────── */
+function PlaceholderView({ title, subtitle, stagger }) {
+  return (
+    <motion.div {...stagger(1)}>
+      <Card padding={48} className="flex flex-col items-center justify-center text-center" >
+        <div className="w-12 h-12 rounded-full border border-line flex items-center justify-center text-muted mb-4">{I.shield}</div>
+        <h2 className="text-[18px] font-semibold tracking-tight mb-2">{title}</h2>
+        <div className="text-[12px] text-dim mb-1">{subtitle}</div>
+        <div className="text-[10px] font-mono text-muted tracking-[0.15em] mt-4">COMING SOON · v2.2</div>
+      </Card>
+    </motion.div>
+  );
+}
+
+/* ─────────────────────────  MOUNT  ───────────────────────── */
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
