@@ -8,7 +8,7 @@ lsof -ti:3000 | xargs kill -9 2>/dev/null
 
 # Start Python backend
 echo "⚙️  Starting simulation server..."
-python3 ~/ifogsim_project/simulation/server.py &
+sudo python3 ~/ifogsim_project/simulation/server.py &
 
 # Wait a second
 sleep 1

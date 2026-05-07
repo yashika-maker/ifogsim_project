@@ -15,7 +15,9 @@ function App() {
   const [openPortal, setOpenPortal] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [fetchKey, setFetchKey] = useState(0); // increment to trigger an immediate re-fetch
+  const [isLive,   setIsLive]   = useState(false);
   const [simCounts, setSimCounts] = useState({ devices: 12, fogNodes: 5 });
+  const [rawDevices, setRawDevices] = useState([]); // real devices from server scan
 
   /* ─── Live state ─── */
   const [deviceState, setDeviceState] = useState(() =>
@@ -169,8 +171,23 @@ function App() {
             fogNodes: raw.num_fog_nodes != null ? raw.num_fog_nodes : prev.fogNodes,
           }));
         }
+
+        // Real device list from server scan
+        // Accepts: raw.devices, raw.scan_results (array or object keyed by IP)
+        const devList = raw.devices ?? raw.scan_results ?? null;
+        if (devList) {
+          const arr = Array.isArray(devList)
+            ? devList
+            : Object.entries(devList).map(([ip, v]) =>
+                typeof v === 'object' ? { ip, ...v } : { ip, latency: +v }
+              );
+          if (arr.length > 0) setRawDevices(arr);
+        }
+
+        setIsLive(true);
       } catch (err) {
         console.error('[FogWatch] fetch failed:', err.message);
+        setIsLive(false);
       }
     };
 
@@ -278,6 +295,7 @@ function App() {
             alertCount={alerts.length}
             onOpenNode={() => setOpenPortal('topology')}
             simCounts={simCounts}
+            rawDevices={rawDevices}
           />
           <Main
             activeView={activeView}
@@ -286,8 +304,10 @@ function App() {
             alerts={alerts} logs={logs}
             onOpenPortal={setOpenPortal}
             onExport={handleExport} onReset={handleReset}
-            onSimRun={() => setFetchKey((k) => k + 1)}
+            onRefresh={() => setFetchKey((k) => k + 1)}
+            isLive={isLive}
             simCounts={simCounts}
+            rawDevices={rawDevices}
           />
         </div>
 
@@ -299,7 +319,7 @@ function App() {
             style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
           >
             <span className="w-2 h-2 rounded-full bg-warn"/>
-            <span className="text-[11px] font-mono tracking-[0.15em] text-text font-medium">SIMULATION PAUSED</span>
+            <span className="text-[11px] font-mono tracking-[0.15em] text-text font-medium">MONITORING PAUSED</span>
             <span className="text-[10px] font-mono text-muted">Press SPACE to resume</span>
           </motion.div>
         )}
@@ -308,19 +328,19 @@ function App() {
       {/* ── Portals ── */}
       <AnimatePresence>
         {openPortal === 'latency' &&
-          <LatencyPortal key="latency" data={latencySeries} deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+          <LatencyPortal key="latency" data={latencySeries} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology' &&
-          <TopologyPortal key="topology" nodeCpu={nodeCpu} deviceState={deviceState} bandwidth={bandwidth} onClose={() => setOpenPortal(null)}/>}
+          <TopologyPortal key="topology" nodeCpu={nodeCpu} deviceState={deviceState} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'cpu' &&
-          <CpuPortal key="cpu" nodeCpu={nodeCpu} deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+          <CpuPortal key="cpu" nodeCpu={nodeCpu} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'tasks' &&
-          <TasksPortal key="tasks" data={tasksSeries} onClose={() => setOpenPortal(null)}/>}
+          <TasksPortal key="tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts' &&
           <AlertsPortal key="alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' &&
-          <BandwidthPortal key="bandwidth" bandwidth={bandwidth} onClose={() => setOpenPortal(null)}/>}
+          <BandwidthPortal key="bandwidth" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'logs' &&
-          <LogsPortal key="logs" logs={logs} onClose={() => setOpenPortal(null)}/>}
+          <LogsPortal key="logs" logs={logs} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'devices' &&
           <DevicesPortal key="devices" deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
         {openPortal && openPortal.startsWith('kpi-') &&
@@ -336,7 +356,7 @@ function App() {
 function Main({
   activeView, kpis, deviceState, nodeCpu, bandwidth,
   latencySeries, tasksSeries, alerts, logs,
-  onOpenPortal, onExport, onReset, onSimRun, simCounts,
+  onOpenPortal, onExport, onReset, onRefresh, isLive, simCounts, rawDevices,
 }) {
   const stagger = (i) => ({
     initial: { opacity: 0, y: 8 },
@@ -377,7 +397,7 @@ function Main({
             onClick={onReset}
             className="h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-medium rounded-[6px] bg-accent text-[#0A1A12] hover:brightness-110 transition-all duration-150"
           >
-            Reset Sim
+            Reset
           </button>
         </div>
       </motion.div>
@@ -388,11 +408,11 @@ function Main({
           latencySeries={latencySeries} tasksSeries={tasksSeries}
           alerts={alerts} logs={logs}
           onOpenPortal={onOpenPortal} stagger={stagger}
-          onSimRun={onSimRun} simCounts={simCounts}
+          onRefresh={onRefresh} isLive={isLive} simCounts={simCounts} rawDevices={rawDevices}
         />
       )}
-      {activeView === 'fognodes'  && <FogNodesView nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
-      {activeView === 'devices'   && <DevicesView deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
+      {activeView === 'fognodes'  && <FogNodesView nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger} simCounts={simCounts} rawDevices={rawDevices}/>}
+      {activeView === 'devices'   && <DevicesView rawDevices={rawDevices} simCounts={simCounts} deviceState={deviceState} onOpenPortal={onOpenPortal} stagger={stagger}/>}
       {activeView === 'security'  && <PlaceholderView title="Security" subtitle="Threat detection · access logs · attack surface" stagger={stagger}/>}
       {activeView === 'analytics' && <PlaceholderView title="Analytics" subtitle="Historical trends · forecasting · anomaly detection" stagger={stagger}/>}
 
@@ -402,11 +422,11 @@ function Main({
 }
 
 /* ─────────────────────────  OVERVIEW (default)  ───────────────────────── */
-function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, tasksSeries, alerts, logs, onOpenPortal, stagger, onSimRun, simCounts }) {
+function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, tasksSeries, alerts, logs, onOpenPortal, stagger, onRefresh, isLive, simCounts, rawDevices }) {
   return (
     <>
       <motion.div {...stagger(0)} className="mb-6">
-        <SimConfigCard onRun={onSimRun}/>
+        <LiveMonitorBanner onRefresh={onRefresh} isLive={isLive}/>
       </motion.div>
 
       <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
@@ -418,72 +438,113 @@ function OverviewView({ kpis, deviceState, nodeCpu, bandwidth, latencySeries, ta
 
       <div className="grid grid-cols-12 gap-6 mb-6">
         <motion.div {...stagger(2)} className="col-span-8"><LatencyCard data={latencySeries} onOpen={onOpenPortal}/></motion.div>
-        <motion.div {...stagger(3)} className="col-span-4"><TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(3)} className="col-span-4"><TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal} simCounts={simCounts}/></motion.div>
       </div>
 
       <div className="grid grid-cols-12 gap-6 mb-6">
-        <motion.div {...stagger(4)} className="col-span-6"><CpuPerNodeCard nodeCpu={nodeCpu} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(4)} className="col-span-6"><CpuPerNodeCard nodeCpu={nodeCpu} onOpen={onOpenPortal} simCounts={simCounts}/></motion.div>
         <motion.div {...stagger(5)} className="col-span-6"><TasksRateCard data={tasksSeries} onOpen={onOpenPortal}/></motion.div>
       </div>
 
       <div className="grid grid-cols-12 gap-6 mb-6">
         <motion.div {...stagger(6)} className="col-span-4"><AlertsCard alerts={alerts} onOpen={onOpenPortal}/></motion.div>
-        <motion.div {...stagger(7)} className="col-span-4"><BandwidthCard bandwidth={bandwidth} onOpen={onOpenPortal}/></motion.div>
+        <motion.div {...stagger(7)} className="col-span-4"><BandwidthCard bandwidth={bandwidth} onOpen={onOpenPortal} simCounts={simCounts}/></motion.div>
         <motion.div {...stagger(8)} className="col-span-4"><TerminalCard logs={logs} onOpen={onOpenPortal}/></motion.div>
       </div>
 
       <motion.div {...stagger(9)}>
-        <DevicesTable deviceState={deviceState} onOpen={onOpenPortal}/>
+        <DevicesTable rawDevices={rawDevices} deviceState={deviceState} onOpen={onOpenPortal} simCounts={simCounts}/>
       </motion.div>
     </>
   );
 }
 
 /* ─────────────────────────  FOG NODES VIEW  ───────────────────────── */
-function FogNodesView({ nodeCpu, bandwidth, deviceState, onOpenPortal, stagger }) {
+function FogNodesView({ nodeCpu, bandwidth, deviceState, onOpenPortal, stagger, simCounts, rawDevices }) {
+  const activeNodes  = FOG_NODES.slice(0, simCounts?.fogNodes ?? 1);
+  const hasReal      = rawDevices && rawDevices.length > 0;
+
+  // Gateways: is_gateway devices, matched positionally to activeNodes
+  const gateways     = hasReal ? rawDevices.filter((d) => d.is_gateway)  : [];
+  // Edge devices: non-gateway real devices, distributed across fog nodes
+  const edgeDevices  = hasReal ? rawDevices.filter((d) => !d.is_gateway) : [];
+  const nodeCount    = Math.max(activeNodes.length, 1);
+
   return (
     <>
       <motion.div {...stagger(1)} className="mb-6">
-        <TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal}/>
+        <TopologyCard nodeCpu={nodeCpu} deviceState={deviceState} onOpen={onOpenPortal} simCounts={simCounts}/>
       </motion.div>
       <motion.div {...stagger(2)} className="grid grid-cols-1 gap-4">
-        {FOG_NODES.map((n, i) => {
-          const cpu = nodeCpu[n.id] ?? 0;
-          const bw = bandwidth[n.id] ?? 0;
+        {activeNodes.map((n, i) => {
+          const cpu  = nodeCpu[n.id] ?? 0;
+          const bw   = bandwidth[n.id] ?? 0;
           const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
-          const devices = DEVICES.filter((d) => d.fogNode === n.id);
+
+          // Real gateway device for this slot (positional match)
+          const gw = gateways[i];
+
+          // Device chips: real IPs distributed evenly, or fallback to static DEVICES
+          const sliceSize  = Math.ceil(edgeDevices.length / nodeCount);
+          const realChips  = hasReal
+            ? edgeDevices.slice(i * sliceSize, (i + 1) * sliceSize)
+            : DEVICES.filter((d) => d.fogNode === n.id);
+          const chipCount  = hasReal ? realChips.length : realChips.length;
+
           return (
             <Card key={n.id} padding={20}>
               <div className="grid grid-cols-12 gap-6 items-center">
+                {/* Identity */}
                 <div className="col-span-3">
                   <div className="flex items-center gap-2.5 mb-1">
                     <span className="w-2 h-2 rounded-full" style={{ background: tone, boxShadow: `0 0 0 3px ${tone}22` }}/>
                     <h3 className="text-[15px] font-semibold">{n.name}</h3>
                     <Pill tone="neutral">{n.role.toUpperCase()}</Pill>
                   </div>
-                  <div className="text-[10px] font-mono text-muted tracking-[0.15em]">{n.id}</div>
+                  {/* Show real gateway IP when available, otherwise node ID */}
+                  <div className="text-[10px] font-mono text-muted tracking-[0.15em]">
+                    {gw ? gw.ip : n.id}
+                  </div>
+                  {gw?.vendor && (
+                    <div className="text-[10px] font-mono tracking-[0.1em] mt-0.5" style={{ color: '#4A4A52' }}>
+                      {gw.vendor}
+                    </div>
+                  )}
                 </div>
+                {/* CPU */}
                 <div className="col-span-2">
                   <div className="text-[9px] font-mono text-muted tracking-[0.15em]">CPU</div>
                   <div className="text-[20px] font-mono font-extrabold tnum" style={{ color: tone }}>
                     <AnimatedNumber value={cpu}/><span className="text-[11px] text-muted">%</span>
                   </div>
                 </div>
+                {/* Bandwidth */}
                 <div className="col-span-2">
                   <div className="text-[9px] font-mono text-muted tracking-[0.15em]">BANDWIDTH</div>
                   <div className="text-[20px] font-mono font-extrabold tnum text-text">
                     <AnimatedNumber value={bw}/><span className="text-[11px] text-muted ml-1">Mbps</span>
                   </div>
                 </div>
+                {/* Device count */}
                 <div className="col-span-2">
                   <div className="text-[9px] font-mono text-muted tracking-[0.15em]">DEVICES</div>
-                  <div className="text-[20px] font-mono font-extrabold tnum text-text">{devices.length}</div>
+                  <div className="text-[20px] font-mono font-extrabold tnum text-text">{chipCount}</div>
                 </div>
+                {/* Device chips — real IPs or fallback IDs */}
                 <div className="col-span-3 flex justify-end">
                   <div className="flex flex-wrap gap-1 justify-end">
-                    {devices.map((d) => (
-                      <span key={d.id} className="text-[10px] font-mono tnum text-dim border border-line bg-bg px-1.5 py-0.5 rounded-[4px]">{d.id}</span>
-                    ))}
+                    {hasReal
+                      ? realChips.map((d) => (
+                          <span key={d.ip} className="text-[10px] font-mono tnum text-dim border border-line bg-bg px-1.5 py-0.5 rounded-[4px]">
+                            {d.ip}
+                          </span>
+                        ))
+                      : realChips.map((d) => (
+                          <span key={d.id} className="text-[10px] font-mono tnum text-dim border border-line bg-bg px-1.5 py-0.5 rounded-[4px]">
+                            {d.id}
+                          </span>
+                        ))
+                    }
                   </div>
                 </div>
               </div>
@@ -496,30 +557,80 @@ function FogNodesView({ nodeCpu, bandwidth, deviceState, onOpenPortal, stagger }
 }
 
 /* ─────────────────────────  DEVICES VIEW  ───────────────────────── */
-function DevicesView({ deviceState, onOpenPortal, stagger }) {
+function DevicesView({ rawDevices, simCounts, deviceState, onOpenPortal, stagger }) {
+  const count   = simCounts?.devices ?? 4;
+  const hasReal = rawDevices.length > 0;
+  const visible = hasReal
+    ? rawDevices.slice(0, count)
+    : Array.from({ length: count }); // placeholders
+
   return (
     <>
+      {/* Header strip */}
+      <motion.div {...stagger(0)} className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-3">
+          <LiveDot size={6} color={hasReal ? '#00DC82' : '#FFB224'} />
+          <span className="text-[11px] font-mono text-dim tracking-[0.15em] uppercase">
+            {hasReal ? `${visible.length} devices · Live scan` : 'Scanning network…'}
+          </span>
+        </div>
+        <span className="text-[10px] font-mono text-muted tracking-[0.1em]">
+          localhost:5000 · REST
+        </span>
+      </motion.div>
+
+      {/* Device cards */}
       <motion.div {...stagger(1)} className="grid grid-cols-4 gap-4 mb-6">
-        {DEVICES.map((d) => {
-          const s = deviceState[d.id];
-          const tone = s.status === 'WARNING' ? 'yellow' : 'green';
-          const color = s.latency > 100 ? '#FFB224' : '#00DC82';
+        {visible.map((dev, i) => {
+          if (!dev) {
+            /* Skeleton placeholder */
+            return (
+              <Card key={i} padding={16}>
+                <motion.div
+                  animate={{ opacity: [0.3, 0.6, 0.3] }}
+                  transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: i * 0.15 }}
+                  className="space-y-3"
+                >
+                  <div className="h-3 w-24 rounded bg-line"/>
+                  <div className="h-3 w-32 rounded bg-line"/>
+                  <div className="h-3 w-20 rounded bg-line"/>
+                  <div className="pt-3 border-t border-line grid grid-cols-2 gap-2">
+                    <div className="h-6 rounded bg-line"/>
+                    <div className="h-6 rounded bg-line"/>
+                  </div>
+                </motion.div>
+              </Card>
+            );
+          }
+
+          /* Normalise field names from server scan */
+          const ip      = dev.ip ?? dev.id ?? dev.address ?? `Device ${i + 1}`;
+          const latency = +(dev.latency ?? dev.execution_time ?? dev.rtt ?? 0);
+          const type    = dev.vendor ?? dev.type ?? dev.device_type ?? 'Unknown Device';
+          const fogNode = dev.fog_node ?? dev.fogNode ?? dev.node ?? FOG_NODES[i % FOG_NODES.length]?.name ?? '—';
+          const status  = (dev.status ?? 'active').toUpperCase();
+          const tone    = status === 'ACTIVE' ? 'green' : status === 'WARNING' ? 'yellow' : 'gray';
+          const color   = latency > 100 ? '#FFB224' : '#00DC82';
+
           return (
-            <Card key={d.id} padding={16}>
+            <Card key={ip + i} padding={16}>
               <div className="flex items-center justify-between mb-3">
-                <div className="font-mono tnum text-[12px] text-text">{d.id}</div>
-                <Pill tone={tone} dot>{s.status}</Pill>
+                <div className="font-mono text-[11px] text-accent tracking-[0.05em]">{ip}</div>
+                <Pill tone={tone} dot>{status}</Pill>
               </div>
-              <div className="text-[14px] font-medium mb-1">{d.type}</div>
-              <div className="text-[10px] font-mono text-muted tracking-[0.1em] mb-3">{d.fogNode}</div>
+              <div className="text-[13px] font-semibold tracking-tight mb-0.5">{type}</div>
+              <div className="text-[10px] font-mono text-muted tracking-[0.08em] mb-3">{fogNode}</div>
               <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
                 <div>
-                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">LAT</div>
-                  <div className="text-[16px] font-mono font-extrabold tnum" style={{ color }}>{s.latency.toFixed(1)}<span className="text-[10px] text-muted ml-0.5">ms</span></div>
+                  <div className="text-[9px] font-mono text-muted tracking-[0.1em] mb-1">LATENCY</div>
+                  <div className="text-[18px] font-mono font-extrabold tnum leading-none" style={{ color }}>
+                    {latency.toFixed(1)}
+                    <span className="text-[10px] font-normal text-muted ml-0.5">ms</span>
+                  </div>
                 </div>
                 <div>
-                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">CPU</div>
-                  <div className="text-[16px] font-mono font-extrabold tnum text-text">{Math.round(s.cpuUsage)}<span className="text-[10px] text-muted ml-0.5">%</span></div>
+                  <div className="text-[9px] font-mono text-muted tracking-[0.1em] mb-1">LAST SEEN</div>
+                  <div className="text-[13px] font-mono text-dim leading-none">just now</div>
                 </div>
               </div>
             </Card>

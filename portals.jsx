@@ -61,17 +61,18 @@ const stagger = (i) => ({
 });
 
 /* ─────────────────────────  LATENCY DEEP DIVE  ───────────────────────── */
-function LatencyPortal({ data, onClose, deviceState }) {
+function LatencyPortal({ data, onClose, deviceState, simCounts }) {
+  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const last = data[data.length - 1]?.v ?? 0;
   const series = useMemo(() => {
     return Array.from({ length: 250 }, (_, i) => {
       const row = { t: i };
-      FOG_NODES.forEach((n, ni) => {
+      activeNodes.forEach((n, ni) => {
         row[n.id] = +(40 + Math.sin((i + ni * 8) * 0.05) * 18 + (ni % 2 ? 6 : -3) + (Math.random() - 0.5) * 8).toFixed(1);
       });
       return row;
     });
-  }, []);
+  }, [activeNodes.length]);
   const pcts = useMemo(() => {
     const sorted = [...data].map((d) => d.v).sort((a, b) => a - b);
     const p = (q) => sorted[Math.floor(sorted.length * q)] ?? 0;
@@ -130,7 +131,7 @@ function LatencyPortal({ data, onClose, deviceState }) {
             <div className="flex items-center justify-between mb-3">
               <div className="text-[12px] font-semibold">Per-Node Latency · last 5 min</div>
               <div className="flex items-center gap-3">
-                {FOG_NODES.map((n) => (
+                {activeNodes.map((n) => (
                   <div key={n.id} className="flex items-center gap-1.5 text-[10px] font-mono text-dim">
                     <span className="w-2 h-px" style={{ background: NODE_COLORS[n.id] }}/>
                     {n.id} {n.name}
@@ -149,7 +150,7 @@ function LatencyPortal({ data, onClose, deviceState }) {
                     itemStyle={{ fontFamily: 'Geist Mono', fontSize: 11 }}
                     labelStyle={{ color: '#8B8B92', fontFamily: 'Geist Mono', fontSize: 10 }}
                   />
-                  {FOG_NODES.map((n) => (
+                  {activeNodes.map((n) => (
                     <Line key={n.id} type="monotone" dataKey={n.id} stroke={NODE_COLORS[n.id]} strokeWidth={1.5} dot={false} isAnimationActive animationDuration={800}/>
                   ))}
                 </LineChart>
@@ -166,7 +167,7 @@ function LatencyPortal({ data, onClose, deviceState }) {
               <span className="text-[10px] font-mono text-muted tracking-[0.1em]">DARKER = HIGHER</span>
             </div>
             <div className="flex flex-col gap-1">
-              {FOG_NODES.map((n) => (
+              {activeNodes.map((n) => (
                 <div key={n.id} className="flex items-center gap-3">
                   <span className="text-[10px] font-mono text-muted w-12">{n.id}</span>
                   <div className="flex-1 grid" style={{ gridTemplateColumns: 'repeat(60, 1fr)', gap: 1 }}>
@@ -187,99 +188,149 @@ function LatencyPortal({ data, onClose, deviceState }) {
 }
 
 /* ─────────────────────────  TOPOLOGY PORTAL  ───────────────────────── */
-function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose }) {
+function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose, simCounts }) {
   const [selected, setSelected] = useState(null);
   const W = 1100, H = 560;
   const cloud = { x: W / 2, y: 70 };
-  const gateway = { x: W / 2, y: 280 };
-  const edgePos = {
-    'FOG-01': { x: 220, y: 460 },
-    'FOG-02': { x: 440, y: 490 },
-    'FOG-04': { x: 660, y: 490 },
-    'FOG-05': { x: 880, y: 460 },
-  };
-  const allPos = { 'FOG-03': gateway, ...edgePos };
+
+  // ── Active nodes from simCounts ──────────────────────────────
+  const n      = Math.max(1, simCounts?.fogNodes ?? 1);
+  const active = FOG_NODES.slice(0, n);
+
+  // Adaptive radius: shrinks as node count grows (portal canvas is 1100px wide)
+  const r = n <= 1 ? 50 : n <= 3 ? 42 : n <= 5 ? 34 : n <= 8 ? 26 : 20;
+
+  // Horizontal padding keeps circles inside the viewBox
+  const padX  = r + 40;
+  const nodeY = 320;
+
+  const nodePos = active.map((node, i) => ({
+    ...node,
+    x: n === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (n - 1),
+    y: nodeY,
+  }));
+
+  const posMap    = Object.fromEntries(nodePos.map((p) => [p.id, p]));
+  const activeSet = new Set(nodePos.map((p) => p.id));
+  const dotDist   = r + 22;
+
   const colorFor = (cpu) => cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
 
   return (
-    <PortalShell layoutId="panel-topology" title="Network Topology — Full View" subtitle="CLOUD ↔ GATEWAY ↔ EDGE FOG ↔ DEVICES" onClose={onClose}>
+    <PortalShell layoutId="panel-topology" title="Network Topology — Full View"
+      subtitle={`CLOUD ↔ ${n} FOG NODE${n !== 1 ? 'S' : ''} ↔ EDGE DEVICES`} onClose={onClose}>
       <div className="grid grid-cols-12 gap-0 h-full">
         <motion.div {...stagger(0)} className="col-span-9 relative" style={{ background: '#0A0A0B' }}>
-          <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="overflow-visible">
+          <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="xMidYMid meet" className="overflow-visible">
+
             {/* Cloud */}
-            <ellipse cx={cloud.x} cy={cloud.y} rx="90" ry="24" fill="none" stroke="#4A4A52" strokeWidth="1" strokeDasharray="4 4"/>
-            <text x={cloud.x} y={cloud.y + 5} textAnchor="middle" fontSize="14" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="2">CLOUD</text>
+            <ellipse cx={cloud.x} cy={cloud.y} rx="90" ry="24"
+              fill="none" stroke="#4A4A52" strokeWidth="1" strokeDasharray="4 4"/>
+            <text x={cloud.x} y={cloud.y + 5} textAnchor="middle"
+              fontSize="14" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="2">CLOUD</text>
 
-            {/* Cloud → Gateway */}
-            <line x1={cloud.x} y1={cloud.y + 24} x2={gateway.x} y2={gateway.y - 50} stroke="#1F1F23" strokeWidth="1.5" strokeDasharray="4 4"/>
+            {/* Static backbone: cloud → each node */}
+            {nodePos.map((node) => (
+              <line key={`bl-${node.id}`}
+                x1={cloud.x} y1={cloud.y + 24}
+                x2={node.x}  y2={node.y - r}
+                stroke="#1F1F23" strokeWidth="1.5" strokeDasharray="4 4"/>
+            ))}
 
-            {/* Gateway → edge */}
-            {Object.entries(edgePos).map(([id, p]) => {
-              const cpu = nodeCpu[id] ?? 40;
-              const c = colorFor(cpu);
-              const bw = bandwidth[id] ?? 50;
+            {/* Animated packets + bandwidth-scaled lines: cloud → each node */}
+            {nodePos.map((node) => {
+              const cpu       = nodeCpu[node.id] ?? 40;
+              const c         = colorFor(cpu);
+              const bw        = bandwidth[node.id] ?? 50;
               const thickness = 1 + (bw / 100) * 2.5;
               return (
-                <g key={`l-${id}`}>
-                  <line x1={gateway.x} y1={gateway.y + 50} x2={p.x} y2={p.y - 36} stroke={c} strokeOpacity="0.5" strokeWidth={thickness} strokeDasharray="6 8">
+                <g key={`pkt-${node.id}`}>
+                  <line
+                    x1={cloud.x} y1={cloud.y + 24}
+                    x2={node.x}  y2={node.y - r}
+                    stroke={c} strokeOpacity="0.5"
+                    strokeWidth={thickness} strokeDasharray="6 8"
+                  >
                     <animate attributeName="stroke-dashoffset" from="0" to="-28" dur="1.2s" repeatCount="indefinite"/>
                   </line>
                   {[0, 0.3, 0.6].map((delay) => (
                     <circle key={delay} r="2.5" fill={c} opacity="0.9">
                       <animateMotion dur="2s" repeatCount="indefinite" begin={`${delay}s`}
-                                     path={`M${gateway.x},${gateway.y + 50} L${p.x},${p.y - 36}`}/>
+                        path={`M${cloud.x},${cloud.y + 24} L${node.x},${node.y - r}`}/>
                     </circle>
                   ))}
                 </g>
               );
             })}
 
-            {/* Nodes */}
-            {[['FOG-03', gateway], ...Object.entries(edgePos)].map(([id, p]) => {
-              const cpu = nodeCpu[id] ?? 40;
-              const c = colorFor(cpu);
-              const isGateway = id === 'FOG-03';
-              const r = isGateway ? 50 : 36;
-              const isSel = selected === id;
+            {/* Fog node circles */}
+            {nodePos.map((node) => {
+              const cpu   = nodeCpu[node.id] ?? 40;
+              const c     = colorFor(cpu);
+              const isSel = selected === node.id;
               const isDim = selected && !isSel;
-              const node = FOG_NODES.find((n) => n.id === id);
+              const cpuFs = r >= 42 ? 22 : r >= 32 ? 18 : r >= 24 ? 14 : 11;
               return (
-                <g key={id} onClick={(e) => { e.stopPropagation(); setSelected(isSel ? null : id); }} style={{ cursor: 'pointer', opacity: isDim ? 0.3 : 1, transition: 'opacity 250ms' }}>
-                  <circle cx={p.x} cy={p.y} r={r + 8} fill="none" stroke={c} strokeOpacity="0.25">
-                    <animate attributeName="r" values={`${r + 6};${r + 14};${r + 6}`} dur="2s" repeatCount="indefinite"/>
-                    <animate attributeName="stroke-opacity" values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
+                <g key={node.id}
+                  onClick={(e) => { e.stopPropagation(); setSelected(isSel ? null : node.id); }}
+                  style={{ cursor: 'pointer', opacity: isDim ? 0.3 : 1, transition: 'opacity 250ms' }}>
+                  {/* pulse ring */}
+                  <circle cx={node.x} cy={node.y} r={r + 8}
+                    fill="none" stroke={c} strokeOpacity="0.25">
+                    <animate attributeName="r"
+                      values={`${r + 6};${r + 14};${r + 6}`} dur="2s" repeatCount="indefinite"/>
+                    <animate attributeName="stroke-opacity"
+                      values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
                   </circle>
-                  <circle cx={p.x} cy={p.y} r={r} fill="#131316" stroke={c} strokeWidth={isSel ? 2.5 : 1.5}/>
-                  <text x={p.x} y={p.y - 2} textAnchor="middle" fontSize={isGateway ? 22 : 18} fontFamily="Geist Mono" fontWeight="800" fill="#EDEDEF" className="tnum">{Math.round(cpu)}</text>
-                  <text x={p.x} y={p.y + 14} textAnchor="middle" fontSize="9" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">{isGateway ? 'GATEWAY' : id}</text>
-                  <text x={p.x} y={p.y + r + 18} textAnchor="middle" fontSize="11" fontFamily="Geist" fontWeight="600" fill="#EDEDEF">{node?.name}</text>
+                  {/* body */}
+                  <circle cx={node.x} cy={node.y} r={r}
+                    fill="#131316" stroke={c} strokeWidth={isSel ? 2.5 : 1.5}/>
+                  {/* CPU% */}
+                  <text x={node.x} y={node.y - 2} textAnchor="middle"
+                    fontSize={cpuFs} fontFamily="Geist Mono" fontWeight="800" fill="#EDEDEF" className="tnum">
+                    {Math.round(cpu)}
+                  </text>
+                  {/* node id */}
+                  <text x={node.x} y={node.y + (r >= 30 ? 14 : 11)} textAnchor="middle"
+                    fontSize="9" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">
+                    {n === 1 ? 'GATEWAY' : node.id}
+                  </text>
+                  {/* node name below circle */}
+                  <text x={node.x} y={node.y + r + 18} textAnchor="middle"
+                    fontSize="11" fontFamily="Geist" fontWeight="600" fill="#EDEDEF">
+                    {node.name}
+                  </text>
                 </g>
               );
             })}
 
-            {/* Devices */}
-            {DEVICES.map((d) => {
-              const parent = allPos[d.fogNode];
+            {/* Device dots orbiting their fog node */}
+            {DEVICES.filter((d) => activeSet.has(d.fogNode)).map((d) => {
+              const parent = posMap[d.fogNode];
               if (!parent) return null;
-              const peers = DEVICES.filter((x) => x.fogNode === d.fogNode);
-              const idx = peers.indexOf(d);
+              const peers = DEVICES.filter((x) => x.fogNode === d.fogNode && activeSet.has(x.fogNode));
+              const idx   = peers.indexOf(d);
               const angle = (Math.PI * 2 * idx) / peers.length - Math.PI / 2;
-              const dist = d.fogNode === 'FOG-03' ? 78 : 58;
-              const x = parent.x + Math.cos(angle) * dist;
-              const y = parent.y + Math.sin(angle) * dist;
-              const s = deviceState[d.id];
-              const c = s.status === 'WARNING' ? '#FFB224' : s.status === 'OFFLINE' ? '#4A4A52' : '#00DC82';
-              const dim = selected && d.fogNode !== selected;
+              const x     = parent.x + Math.cos(angle) * dotDist;
+              const y     = parent.y + Math.sin(angle) * dotDist;
+              const s     = deviceState[d.id];
+              const c     = s?.status === 'WARNING' ? '#FFB224' : s?.status === 'OFFLINE' ? '#4A4A52' : '#00DC82';
+              const dim   = selected && d.fogNode !== selected;
               return (
                 <g key={d.id} style={{ opacity: dim ? 0.3 : 1, transition: 'opacity 250ms' }}>
-                  <line x1={parent.x} y1={parent.y} x2={x} y2={y} stroke={c} strokeOpacity="0.2" strokeWidth="0.5"/>
-                  <circle cx={x} cy={y} r="3.5" fill={c}><title>{d.id} — {d.type}</title></circle>
+                  <line x1={parent.x} y1={parent.y} x2={x} y2={y}
+                    stroke={c} strokeOpacity="0.2" strokeWidth="0.5"/>
+                  <circle cx={x} cy={y} r="3.5" fill={c}>
+                    <title>{d.id}</title>
+                  </circle>
                 </g>
               );
             })}
           </svg>
         </motion.div>
 
+        {/* Right detail panel — unchanged */}
         <motion.div {...stagger(1)} className="col-span-3 border-l border-line p-5 overflow-auto" style={{ background: '#0E0E11' }}>
           {selected ? (
             <NodeDetailPanel nodeId={selected} nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState}/>
@@ -293,7 +344,7 @@ function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose }) {
               </div>
               <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">DATA FLOW</div>
               <div className="text-[12px] text-dim leading-relaxed">
-                Particles trace tuple movement between gateway and edge nodes. Line thickness scales with live bandwidth.
+                Particles trace tuple movement between cloud and fog nodes. Line thickness scales with live bandwidth.
               </div>
               <div className="mt-6 text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">TIP</div>
               <div className="text-[12px] text-dim">Click any fog node to isolate its devices and see detail.</div>
@@ -348,12 +399,13 @@ function NodeDetailPanel({ nodeId, nodeCpu, bandwidth, deviceState }) {
 }
 
 /* ─────────────────────────  CPU PORTAL  ───────────────────────── */
-function CpuPortal({ nodeCpu, deviceState, onClose }) {
+function CpuPortal({ nodeCpu, deviceState, onClose, simCounts }) {
+  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   return (
-    <PortalShell layoutId="panel-cpu" title="Compute Distribution" subtitle="5 NODES · LIVE" onClose={onClose}>
+    <PortalShell layoutId="panel-cpu" title="Compute Distribution" subtitle={`${activeNodes.length} NODES · LIVE`} onClose={onClose}>
       <div className="p-6">
         <div className="grid grid-cols-3 gap-4">
-          {FOG_NODES.map((n, i) => {
+          {activeNodes.map((n, i) => {
             const cpu = nodeCpu[n.id] ?? 0;
             const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
             const sparkline = Array.from({ length: 20 }, (_, k) => ({ k, v: cpu + Math.sin((k + i) * 0.5) * 8 + (Math.random() - 0.5) * 4 }));
@@ -401,7 +453,7 @@ function CpuPortal({ nodeCpu, deviceState, onClose }) {
         <motion.div {...stagger(5)} className="mt-6 bg-bg border border-line rounded-[10px] p-4">
           <div className="text-[12px] font-semibold mb-3">CPU Intensity · 5 min</div>
           <div className="flex flex-col gap-1">
-            {FOG_NODES.map((n) => (
+            {activeNodes.map((n) => (
               <div key={n.id} className="flex items-center gap-3">
                 <span className="text-[10px] font-mono text-muted w-12">{n.id}</span>
                 <div className="flex-1 grid" style={{ gridTemplateColumns: 'repeat(60, 1fr)', gap: 1 }}>
@@ -421,18 +473,19 @@ function CpuPortal({ nodeCpu, deviceState, onClose }) {
 }
 
 /* ─────────────────────────  TASKS PORTAL  ───────────────────────── */
-function TasksPortal({ data, onClose }) {
+function TasksPortal({ data, onClose, simCounts }) {
+  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const total = useMemo(() => Math.round(data.reduce((a, b) => a + (b.v || 0), 0) * 12), [data]);
   const stacked = useMemo(() => {
     return data.map((d, i) => {
       const row = { t: d.t };
       const total = d.v;
-      FOG_NODES.forEach((n, ni) => {
-        row[n.id] = Math.round((total / 5) + Math.sin((i + ni * 4) * 0.4) * 12);
+      activeNodes.forEach((n, ni) => {
+        row[n.id] = Math.round((total / activeNodes.length) + Math.sin((i + ni * 4) * 0.4) * 12);
       });
       return row;
     });
-  }, [data]);
+  }, [data, activeNodes.length]);
   const recent = useMemo(() => Array.from({ length: 8 }, (_, i) => {
     const dev = DEVICES[Math.floor(Math.random() * DEVICES.length)];
     return { id: i, dev: dev.id, fog: dev.fogNode, ms: (20 + Math.random() * 100).toFixed(1), ts: new Date(Date.now() - i * 1100).toLocaleTimeString('en-GB', { hour12: false }) };
@@ -466,8 +519,8 @@ function TasksPortal({ data, onClose }) {
                 </g>
               );
             })}
-            {FOG_NODES.map((n, i) => {
-              const y = 30 + (i / (FOG_NODES.length - 1)) * 70;
+            {activeNodes.map((n, i) => {
+              const y = 30 + (i / Math.max(activeNodes.length - 1, 1)) * 70;
               return (
                 <g key={n.id}>
                   <circle cx="450" cy={y} r="6" fill="#131316" stroke="#00DC82" strokeWidth="1.5"/>
@@ -490,7 +543,7 @@ function TasksPortal({ data, onClose }) {
                   <XAxis dataKey="t" axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }}/>
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }} width={40}/>
                   <Tooltip contentStyle={{ background: '#131316', border: 'none', borderRadius: 8, padding: '8px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }} itemStyle={{ fontFamily: 'Geist Mono', fontSize: 11 }}/>
-                  {FOG_NODES.map((n, i) => (
+                  {activeNodes.map((n, i) => (
                     <Area key={n.id} type="monotone" dataKey={n.id} stackId="1" stroke={NODE_COLORS[n.id]} strokeWidth={1} fill={NODE_COLORS[n.id]} fillOpacity={0.08}/>
                   ))}
                 </AreaChart>
@@ -565,83 +618,129 @@ function AlertsPortal({ alerts, onClose }) {
 }
 
 /* ─────────────────────────  BANDWIDTH PORTAL  ───────────────────────── */
-function BandwidthPortal({ bandwidth, onClose }) {
-  const stacked = useMemo(() => Array.from({ length: 30 }, (_, i) => {
-    const row = { t: i };
-    FOG_NODES.forEach((n, ni) => {
-      const base = (bandwidth[n.id] ?? 50);
-      row[n.id] = Math.round(base + Math.sin((i + ni * 3) * 0.3) * 10);
-    });
-    return row;
-  }), [bandwidth]);
+function BandwidthPortal({ onClose }) {
+  const tickRef = useRef(30);
+
+  // Rolling 30-point real history — initialised to zero, filled by fetch
+  const [history, setHistory] = useState(() =>
+    Array.from({ length: 30 }, (_, t) => ({ t, sent: 0, recv: 0 }))
+  );
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        const sent = Math.max(0, raw.bandwidth?.sent_kbps ?? 0);
+        const recv = Math.max(0, raw.bandwidth?.recv_kbps ?? 0);
+        setHistory((prev) => [
+          ...prev.slice(-29),
+          { t: tickRef.current++, sent, recv },
+        ]);
+      } catch {
+        // keep previous history on error — chart stays visible
+      }
+    };
+    fetchData();
+    const id = setInterval(fetchData, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const latest  = history[history.length - 1] ?? { sent: 0, recv: 0 };
+  const peak    = Math.max(...history.map((p) => Math.max(p.sent, p.recv)), 1);
+
+  const gauge = (value, color, label) => {
+    const pct   = Math.min(value / Math.max(peak * 1.2, 1), 1);
+    const angle = pct * 240 - 120;
+    const rad   = (angle - 90) * (Math.PI / 180);
+    return (
+      <div className="bg-bg border border-line rounded-[10px] p-5 flex flex-col items-center">
+        <div className="text-[10px] font-mono text-muted tracking-[0.15em] mb-3 uppercase">{label}</div>
+        <svg width="140" height="90" viewBox="0 0 140 90">
+          <path d="M 15 80 A 55 55 0 0 1 125 80" stroke="#1F1F23" strokeWidth="7" fill="none" strokeLinecap="round"/>
+          <path d="M 15 80 A 55 55 0 0 1 125 80" stroke={color} strokeWidth="7" fill="none" strokeLinecap="round"
+            strokeDasharray="173" strokeDashoffset={173 - pct * 173}
+            style={{ transition: 'stroke-dashoffset 800ms cubic-bezier(0.32,0.72,0,1)' }}/>
+          <line x1="70" y1="80"
+            x2={70 + Math.cos(rad) * 42} y2={80 + Math.sin(rad) * 42}
+            stroke="#EDEDEF" strokeWidth="2" strokeLinecap="round"
+            style={{ transition: 'all 800ms cubic-bezier(0.32,0.72,0,1)' }}/>
+          <circle cx="70" cy="80" r="3.5" fill="#EDEDEF"/>
+        </svg>
+        <div className="font-mono font-extrabold tnum text-[28px] leading-none" style={{ color }}>
+          <AnimatedNumber value={Math.round(value)}/>
+        </div>
+        <div className="text-[10px] font-mono text-muted mt-1">KB / s</div>
+      </div>
+    );
+  };
 
   return (
-    <PortalShell layoutId="panel-bandwidth" title="Network Throughput" subtitle="LIVE · MBPS PER NODE" onClose={onClose}>
+    <PortalShell layoutId="panel-bandwidth" title="Network Throughput" subtitle="LIVE · KB/S · /api/network-status" onClose={onClose}>
       <div className="p-6">
-        <motion.div {...stagger(0)} className="grid grid-cols-5 gap-4 mb-6">
-          {FOG_NODES.map((n, i) => {
-            const v = bandwidth[n.id] ?? 0;
-            const max = 100;
-            const angle = (Math.min(v, max) / max) * 240 - 120;
-            return (
-              <div key={n.id} className="bg-bg border border-line rounded-[10px] p-4 flex flex-col items-center">
-                <div className="text-[10px] font-mono text-muted tracking-[0.15em] mb-2">{n.id} · {n.name}</div>
-                <svg width="120" height="80" viewBox="0 0 120 80">
-                  <path d="M 10 70 A 50 50 0 0 1 110 70" stroke="#1F1F23" strokeWidth="6" fill="none" strokeLinecap="round"/>
-                  <path d="M 10 70 A 50 50 0 0 1 110 70" stroke="#00DC82" strokeWidth="6" fill="none" strokeLinecap="round"
-                        strokeDasharray="157" strokeDashoffset={157 - (Math.min(v, max) / max) * 157}
-                        style={{ transition: 'stroke-dashoffset 800ms cubic-bezier(0.32,0.72,0,1)' }}/>
-                  <line x1="60" y1="70" x2={60 + Math.cos((angle - 90) * Math.PI / 180) * 38} y2={70 + Math.sin((angle - 90) * Math.PI / 180) * 38} stroke="#EDEDEF" strokeWidth="1.5" strokeLinecap="round"
-                        style={{ transition: 'all 800ms cubic-bezier(0.32,0.72,0,1)' }}/>
-                  <circle cx="60" cy="70" r="3" fill="#EDEDEF"/>
-                </svg>
-                <div className="font-mono font-extrabold tnum text-[24px] leading-none mt-1"><AnimatedNumber value={v}/></div>
-                <div className="text-[10px] font-mono text-muted">Mbps</div>
-              </div>
-            );
-          })}
+
+        {/* Gauges — SENT and RECV */}
+        <motion.div {...stagger(0)} className="grid grid-cols-2 gap-6 mb-6 max-w-md mx-auto">
+          {gauge(latest.sent, '#00DC82', '↑ Sent')}
+          {gauge(latest.recv, '#22D3EE', '↓ Received')}
         </motion.div>
 
+        {/* Line chart — sent vs recv over time */}
         <motion.div {...stagger(1)} className="bg-bg border border-line rounded-[10px] p-4 mb-6">
-          <div className="text-[12px] font-semibold mb-3">Total Bandwidth · stacked</div>
-          <div style={{ height: 240 }}>
-            <ResponsiveContainer>
-              <AreaChart data={stacked} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid stroke="#1F1F23" horizontal vertical={false}/>
-                <XAxis dataKey="t" axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }}/>
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }} width={40}/>
-                <Tooltip contentStyle={{ background: '#131316', border: 'none', borderRadius: 8 }} itemStyle={{ fontFamily: 'Geist Mono', fontSize: 11 }}/>
-                {FOG_NODES.map((n) => (
-                  <Area key={n.id} type="monotone" dataKey={n.id} stackId="1" stroke={NODE_COLORS[n.id]} strokeWidth={1} fill={NODE_COLORS[n.id]} fillOpacity={0.08}/>
-                ))}
-              </AreaChart>
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[12px] font-semibold">Bandwidth over time</div>
+            <div className="flex items-center gap-4 text-[11px] font-mono">
+              <span className="flex items-center gap-1.5"><span className="w-3 h-px bg-accent inline-block"/>Sent KB/s</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-px inline-block" style={{ background: '#22D3EE' }}/>Recv KB/s</span>
+            </div>
+          </div>
+          <div style={{ height: 260 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={history} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <CartesianGrid stroke="#1F1F23" horizontal={true} vertical={false}/>
+                <XAxis dataKey="t" hide/>
+                <YAxis axisLine={false} tickLine={false}
+                  tick={{ fill: '#4A4A52', fontSize: 10, fontFamily: 'Geist Mono' }}
+                  width={44} tickFormatter={(v) => `${v}`}/>
+                <Tooltip
+                  contentStyle={{ background: '#131316', border: 'none', borderRadius: 8, padding: '8px 12px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
+                  labelStyle={{ display: 'none' }}
+                  itemStyle={{ color: '#EDEDEF', fontFamily: 'Geist Mono', fontSize: 11 }}
+                  formatter={(v, name) => [`${v} KB/s`, name === 'sent' ? '↑ Sent' : '↓ Recv']}
+                />
+                <Line type="monotone" dataKey="sent" stroke="#00DC82" strokeWidth={1.5}
+                  dot={false} isAnimationActive={false}/>
+                <Line type="monotone" dataKey="recv" stroke="#22D3EE" strokeWidth={1.5}
+                  dot={false} isAnimationActive={false}/>
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
-        <motion.div {...stagger(2)} className="grid grid-cols-5 gap-3">
-          {FOG_NODES.map((n) => {
-            const v = bandwidth[n.id] ?? 0;
-            return (
-              <div key={n.id} className="bg-bg border border-line rounded-[8px] p-3">
-                <div className="text-[10px] font-mono text-muted tracking-[0.15em] mb-2">{n.id}</div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <div><div className="text-muted text-[9px]">THROUGHPUT</div><div className="tnum">{Math.round(v)} Mbps</div></div>
-                  <div><div className="text-muted text-[9px]">PACKETS/s</div><div className="tnum">{Math.round(v * 120)}</div></div>
-                  <div><div className="text-muted text-[9px]">DROPPED</div><div className="tnum">{Math.round(v * 0.001 * 100) / 100}%</div></div>
-                  <div><div className="text-muted text-[9px]">AVG SIZE</div><div className="tnum">{Math.round(800 + (v % 50) * 4)} B</div></div>
-                </div>
-              </div>
-            );
-          })}
+        {/* Summary stats */}
+        <motion.div {...stagger(2)} className="grid grid-cols-4 gap-3">
+          {[
+            { label: 'PEAK SENT',   value: `${Math.max(...history.map(p => p.sent), 0).toFixed(1)} KB/s` },
+            { label: 'PEAK RECV',   value: `${Math.max(...history.map(p => p.recv), 0).toFixed(1)} KB/s` },
+            { label: 'AVG SENT',    value: `${(history.reduce((s, p) => s + p.sent, 0) / history.length).toFixed(1)} KB/s` },
+            { label: 'AVG RECV',    value: `${(history.reduce((s, p) => s + p.recv, 0) / history.length).toFixed(1)} KB/s` },
+          ].map(({ label, value }) => (
+            <div key={label} className="bg-bg border border-line rounded-[8px] p-3">
+              <div className="text-[9px] font-mono text-muted tracking-[0.15em] mb-1.5">{label}</div>
+              <div className="text-[13px] font-mono font-semibold tnum text-text">{value}</div>
+            </div>
+          ))}
         </motion.div>
+
       </div>
     </PortalShell>
   );
 }
 
 /* ─────────────────────────  LOGS PORTAL  ───────────────────────── */
-function LogsPortal({ logs, onClose }) {
+function LogsPortal({ logs, onClose, simCounts }) {
+  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const [filter, setFilter] = useState('');
   const [level, setLevel] = useState('ALL');
   const filtered = logs.filter((l) =>
@@ -709,7 +808,7 @@ function LogsPortal({ logs, onClose }) {
           </div>
           <div className="bg-bg border border-line rounded-[10px] p-4">
             <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">BY NODE</div>
-            {FOG_NODES.map((n) => (
+            {activeNodes.map((n) => (
               <div key={n.id} className="flex items-center justify-between text-[11px] font-mono py-1">
                 <span className="text-dim">{n.id}</span>
                 <span className="tnum text-text">{byNode[n.id] || 0}</span>

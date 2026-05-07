@@ -1,23 +1,68 @@
 {
-  "num_fog_nodes": 5,
-  "num_devices": 12,
-  "execution_time": 248.0,
-  "network_usage": 38630.0,
-  "loop_delay": 52.960674747474826,
-  "cpu_delays": {
-    "ECG_FEATURE_ANALYSIS": 0.1281647135415962,
-    "ECG": 4.499999717076619,
-    "_SENSOR": 2.581358309752341
+  "local_ip": "192.168.1.7",
+  "network": "192.168.1.0/24",
+  "num_devices": 5,
+  "num_fog_nodes": 1,
+  "default_gateway": "192.168.1.1",
+  "devices": [
+    {
+      "ip": "192.168.1.1",
+      "hostname": "",
+      "mac": "B4:86:18:60:A0:52",
+      "vendor": "GX India Pvt",
+      "latency": 9.7,
+      "status": "active",
+      "is_gateway": true
+    },
+    {
+      "ip": "192.168.1.2",
+      "hostname": "",
+      "mac": "82:F6:8E:FA:BF:6E",
+      "vendor": "Unknown Device",
+      "latency": 75.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.5",
+      "hostname": "",
+      "mac": "10:68:38:F0:1B:A5",
+      "vendor": "AzureWave Technology",
+      "latency": 46.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.6",
+      "hostname": "",
+      "mac": "32:81:F6:84:F3:43",
+      "vendor": "Mobile Phone",
+      "latency": 56.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.7",
+      "hostname": "Yashikas-Laptop-2.local",
+      "mac": "",
+      "vendor": "This MacBook Pro",
+      "latency": 0,
+      "status": "active",
+      "is_gateway": false
+    }
+  ],
+  "cpu_usage": 20.5,
+  "bandwidth": {
+    "sent_kbps": 1.0,
+    "recv_kbps": 4.0
   },
+  "execution_time": 50,
+  "network_usage": 5.0,
+  "loop_delay": 37.339999999999996,
   "energy": {
-    "cloud": 2664000.0,
-    "proxy-server-0": 166866.59999999995,
-    "L2-0": 192299.49173880016,
-    "m-0-0": 174702.72950666698,
-    "m-0-1": 174678.77936000028,
-    "proxy-server-1": 166866.59999999995,
-    "proxy-server-2": 166866.59999999995,
-    "proxy-server-3": 166866.59999999995,
-    "proxy-server-4": 166866.59999999995
+    "local": 2050.0
+  },
+  "cpu_delays": {
+    "system": 20.5
   }
 }

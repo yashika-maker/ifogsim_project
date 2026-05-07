@@ -14,21 +14,21 @@ const SOCKET_URL = 'http://localhost:3001'; // retained for future socket.io pat
 
 const EASE = [0.32, 0.72, 0, 1];
 
-const FOG_NODES = [
-  { id: 'FOG-01', name: 'Alpha',   role: 'edge'    },
-  { id: 'FOG-02', name: 'Beta',    role: 'edge'    },
-  { id: 'FOG-03', name: 'Gamma',   role: 'gateway' },
-  { id: 'FOG-04', name: 'Delta',   role: 'edge'    },
-  { id: 'FOG-05', name: 'Epsilon', role: 'edge'    },
-];
+const FOG_NODE_NAMES = ['Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta','Iota','Kappa'];
+const NODE_COLOR_PALETTE = ['#00DC82','#22D3EE','#EDEDEF','#FFB224','#A78BFA','#F472B6','#FB923C','#34D399','#60A5FA','#FBBF24'];
 
-const NODE_COLORS = {
-  'FOG-01': '#00DC82',
-  'FOG-02': '#22D3EE',
-  'FOG-03': '#EDEDEF',
-  'FOG-04': '#FFB224',
-  'FOG-05': '#A78BFA',
-};
+const FOG_NODES = Array.from({ length: 20 }, (_, i) => {
+  const num = i + 1;
+  return {
+    id:   `FOG-${String(num).padStart(2, '0')}`,
+    name: i < FOG_NODE_NAMES.length ? FOG_NODE_NAMES[i] : `FOG-${num}`,
+    role: i === 2 ? 'gateway' : 'edge',
+  };
+});
+
+const NODE_COLORS = Object.fromEntries(
+  FOG_NODES.map((n, i) => [n.id, NODE_COLOR_PALETTE[i % NODE_COLOR_PALETTE.length]])
+);
 
 const DEVICE_TYPES = [
   'Temp Sensor', 'HVAC Unit', 'Camera', 'Pressure Sensor',
@@ -36,9 +36,9 @@ const DEVICE_TYPES = [
   'Pump', 'Light Array', 'Flow Meter', 'Gas Detector',
 ];
 
-const DEVICES = Array.from({ length: 12 }, (_, i) => ({
+const DEVICES = Array.from({ length: 100 }, (_, i) => ({
   id: `DEV-${String(i + 1).padStart(3, '0')}`,
-  type: DEVICE_TYPES[i],
+  type: DEVICE_TYPES[i % DEVICE_TYPES.length],
   fogNode: FOG_NODES[i % FOG_NODES.length].id,
 }));
 
@@ -168,7 +168,8 @@ const HexMark = ({ size = 22, fill = false }) => (
 /* ─────────────────────────  MOCK GENERATOR  ───────────────────────── */
 function makeMockGenerator() {
   let t = 0;
-  const cpuBase = { 'FOG-01': 52, 'FOG-02': 38, 'FOG-03': 64, 'FOG-04': 45, 'FOG-05': 58 };
+  const cpuBase = Object.fromEntries(FOG_NODES.map((n, i) => [n.id, 35 + (i * 7) % 45]));
+  const bwBase  = Object.fromEntries(FOG_NODES.map((n, i) => [n.id, 35 + (i * 9) % 55]));
   const noise = (a) => (Math.random() - 0.5) * 2 * a;
 
   return function generateMockTick() {
@@ -178,7 +179,7 @@ function makeMockGenerator() {
     const spike = Math.random() < 0.06 ? 60 + Math.random() * 100 : 0;
     const latency = Math.max(15, baseLatency + spike);
 
-    const nodeBase = cpuBase[dev.fogNode];
+    const nodeBase = cpuBase[dev.fogNode] ?? 50;
     const cpu = Math.max(15, Math.min(96,
       nodeBase + Math.sin((t + dev.fogNode.charCodeAt(5)) * 0.18) * 14 + noise(10)
     ));
@@ -190,15 +191,11 @@ function makeMockGenerator() {
       fogNode: dev.fogNode,
       timestamp: Date.now(),
       tasksPerSec: Math.round(200 + Math.sin(t * 0.15) * 80 + noise(40)),
-      bandwidth: {
-        'FOG-01': Math.round(50 + Math.sin(t * 0.1) * 20 + noise(8)),
-        'FOG-02': Math.round(35 + Math.sin(t * 0.13) * 15 + noise(6)),
-        'FOG-03': Math.round(80 + Math.sin(t * 0.08) * 18 + noise(10)),
-        'FOG-04': Math.round(42 + Math.sin(t * 0.16) * 16 + noise(7)),
-        'FOG-05': Math.round(60 + Math.sin(t * 0.11) * 22 + noise(9)),
-      },
+      bandwidth: Object.fromEntries(FOG_NODES.map((n, i) => [
+        n.id, Math.round(bwBase[n.id] + Math.sin((t + i) * 0.11) * 18 + noise(8)),
+      ])),
       nodeCpu: Object.fromEntries(FOG_NODES.map((n, i) => [
-        n.id, Math.max(15, Math.min(96, cpuBase[n.id] + Math.sin((t + i) * 0.2) * 12 + noise(8)))
+        n.id, Math.max(15, Math.min(96, cpuBase[n.id] + Math.sin((t + i) * 0.2) * 12 + noise(8))),
       ])),
     };
   };

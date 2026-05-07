@@ -58,7 +58,7 @@ function Header({ now, paused, onPause, onReset, onCommandPalette }) {
 }
 
 /* ─────────────────────────  SIDEBAR  ───────────────────────── */
-function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode, simCounts }) {
+function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode, simCounts, rawDevices }) {
   const navItems = [
     { id: 'overview',  label: 'Overview',  icon: I.grid },
     { id: 'fognodes',  label: 'Fog Nodes', icon: I.network },
@@ -113,13 +113,17 @@ function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode, simCount
       <div className="px-4 pt-6 pb-4">
         <div className="text-[10px] font-mono tracking-[0.15em] text-muted mb-2 px-2">FOG NODES</div>
         <div className="flex flex-col">
-          {FOG_NODES.map((n) => {
-            const cpu = nodeCpu[n.id] ?? 0;
-            const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
-            return (
-              <SidebarNodeRow key={n.id} node={n} cpu={cpu} tone={tone} onClick={() => onOpenNode(n.id)}/>
-            );
-          })}
+          {(() => {
+            const gateways = rawDevices ? rawDevices.filter((d) => d.is_gateway) : [];
+            return FOG_NODES.slice(0, simCounts.fogNodes).map((n, i) => {
+              const cpu     = nodeCpu[n.id] ?? 0;
+              const tone    = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+              const gwIp    = gateways[i]?.ip ?? null;
+              return (
+                <SidebarNodeRow key={n.id} node={n} cpu={cpu} tone={tone} ipLabel={gwIp} onClick={() => onOpenNode(n.id)}/>
+              );
+            });
+          })()}
         </div>
       </div>
 
@@ -136,7 +140,7 @@ function Sidebar({ activeView, onView, nodeCpu, alertCount, onOpenNode, simCount
   );
 }
 
-function SidebarNodeRow({ node, cpu, tone, onClick }) {
+function SidebarNodeRow({ node, cpu, tone, onClick, ipLabel }) {
   const [hover, setHover] = useState(false);
   return (
     <button
@@ -151,10 +155,14 @@ function SidebarNodeRow({ node, cpu, tone, onClick }) {
         transition={{ duration: 0.2, ease: EASE }}
         style={{ background: '#00DC82' }}
       />
-      <span className="w-1.5 h-1.5 rounded-full" style={{ background: tone, boxShadow: `0 0 0 3px ${tone}22` }}/>
-      <span className="text-[12px] text-text font-medium">{node.name}</span>
-      <span className="text-[10px] font-mono text-muted">{node.id}</span>
-      <span className="ml-auto text-[12px] font-mono tnum text-dim">
+      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone, boxShadow: `0 0 0 3px ${tone}22` }}/>
+      <span className="text-[12px] text-text font-medium truncate">{node.name}</span>
+      {/* Show real gateway IP when available, otherwise fall back to node ID */}
+      <span className="text-[10px] font-mono text-muted truncate"
+        style={{ color: ipLabel ? '#00DC82' : undefined, opacity: ipLabel ? 0.7 : 1 }}>
+        {ipLabel ?? node.id}
+      </span>
+      <span className="ml-auto text-[12px] font-mono tnum text-dim shrink-0">
         <AnimatedNumber value={cpu} decimals={0}/><span className="text-muted">%</span>
       </span>
     </button>
@@ -249,17 +257,38 @@ function LatencyCard({ data, onOpen }) {
 }
 
 /* ─────────────────────────  TOPOLOGY  ───────────────────────── */
-function TopologyCard({ nodeCpu, deviceState, onOpen }) {
+function TopologyCard({ nodeCpu, deviceState, onOpen, simCounts }) {
   const W = 320, H = 230;
   const cloud = { x: W / 2, y: 22 };
-  const gateway = { x: W / 2, y: 105 };
-  const edgePositions = {
-    'FOG-01': { x: 50,  y: 175 },
-    'FOG-02': { x: 130, y: 200 },
-    'FOG-04': { x: 210, y: 200 },
-    'FOG-05': { x: 290, y: 175 },
-  };
-  const allNodePos = { 'FOG-03': gateway, ...edgePositions };
+
+  // ── Active nodes from simCounts ──────────────────────────────────
+  const n      = Math.max(1, simCounts?.fogNodes ?? 1);
+  const active = FOG_NODES.slice(0, n);
+
+  // Adaptive radius: shrinks as node count grows
+  const r = n <= 1 ? 22 : n <= 3 ? 19 : n <= 5 ? 15 : n <= 8 ? 11 : 9;
+
+  // Horizontal padding keeps circles inside the viewBox
+  const padX  = r + 10;
+  const nodeY = n <= 3 ? 128 : 120;
+
+  const nodePos = active.map((node, i) => ({
+    ...node,
+    x: n === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (n - 1),
+    y: nodeY,
+  }));
+
+  // Quick id→position lookup
+  const posMap   = Object.fromEntries(nodePos.map((p) => [p.id, p]));
+  const activeSet = new Set(nodePos.map((p) => p.id));
+
+  // Device dots: only when circles are large enough not to be cluttered
+  const showDots  = n <= 6;
+  const dotDist   = r + 12;
+  const dotDevices = showDots
+    ? DEVICES.filter((d) => activeSet.has(d.fogNode))
+    : [];
+
   const colorFor = (cpu) => cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
 
   return (
@@ -267,77 +296,109 @@ function TopologyCard({ nodeCpu, deviceState, onOpen }) {
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[13px] font-semibold tracking-tight">Node Topology</h3>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">CLOUD ↔ FOG ↔ EDGE</span>
+          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">
+            CLOUD ↔ {n} FOG ↔ EDGE
+          </span>
           <span className="text-muted opacity-60">{I.expand}</span>
         </div>
       </div>
+
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
-        <ellipse cx={cloud.x} cy={cloud.y} rx="36" ry="11" fill="none" stroke="#4A4A52" strokeWidth="1" strokeDasharray="3 3"/>
-        <text x={cloud.x} y={cloud.y + 3} textAnchor="middle" fontSize="9" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">CLOUD</text>
+        {/* Cloud */}
+        <ellipse cx={cloud.x} cy={cloud.y} rx="36" ry="11"
+          fill="none" stroke="#4A4A52" strokeWidth="1" strokeDasharray="3 3"/>
+        <text x={cloud.x} y={cloud.y + 3} textAnchor="middle"
+          fontSize="9" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">CLOUD</text>
 
-        <line x1={cloud.x} y1={cloud.y + 11} x2={gateway.x} y2={gateway.y - 22} stroke="#1F1F23" strokeWidth="1"/>
+        {/* Static backbone lines cloud → each node */}
+        {nodePos.map((node) => (
+          <line key={`bl-${node.id}`}
+            x1={cloud.x} y1={cloud.y + 11}
+            x2={node.x}  y2={node.y - r}
+            stroke="#1F1F23" strokeWidth="1"/>
+        ))}
 
-        {Object.entries(edgePositions).map(([id, p]) => {
-          const cpu = nodeCpu[id] ?? 40;
-          const c = colorFor(cpu);
+        {/* Animated packets cloud → each node */}
+        {nodePos.map((node) => {
+          const cpu = nodeCpu[node.id] ?? 40;
+          const c   = colorFor(cpu);
+          const dur = `${1.8 + (node.id.charCodeAt(5) % 4) * 0.35}s`;
           return (
-            <g key={`l-${id}`}>
-              {/* flowing dashes */}
+            <g key={`pkt-${node.id}`}>
               <line
-                x1={gateway.x} y1={gateway.y + 22} x2={p.x} y2={p.y - 16}
-                stroke={c} strokeOpacity="0.45" strokeWidth="1"
-                strokeDasharray="3 5"
+                x1={cloud.x} y1={cloud.y + 11}
+                x2={node.x}  y2={node.y - r}
+                stroke={c} strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 5"
               >
                 <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="1s" repeatCount="indefinite"/>
               </line>
               <circle r="1.5" fill={c}>
-                <animateMotion dur={`${2 + (id.charCodeAt(5) % 3) * 0.3}s`} repeatCount="indefinite"
-                               path={`M${gateway.x},${gateway.y + 22} L${p.x},${p.y - 16}`}/>
+                <animateMotion dur={dur} repeatCount="indefinite"
+                  path={`M${cloud.x},${cloud.y + 11} L${node.x},${node.y - r}`}/>
               </circle>
             </g>
           );
         })}
 
-        {[['FOG-03', gateway], ...Object.entries(edgePositions)].map(([id, p]) => {
-          const cpu = nodeCpu[id] ?? 40;
-          const c = colorFor(cpu);
-          const isGateway = id === 'FOG-03';
-          const r = isGateway ? 22 : 16;
+        {/* Fog node circles */}
+        {nodePos.map((node) => {
+          const cpu  = nodeCpu[node.id] ?? 40;
+          const c    = colorFor(cpu);
+          const fs   = r >= 19 ? 11 : r >= 14 ? 9 : 7;
+          const lbl  = n === 1
+            ? 'GATEWAY'
+            : (node.name.length <= 4 ? node.name : node.name.slice(0, 3)).toUpperCase();
           return (
-            <g key={id}>
-              <circle cx={p.x} cy={p.y} r={r + 4} fill="none" stroke={c} strokeOpacity="0.25">
-                <animate attributeName="r" values={`${r + 2};${r + 8};${r + 2}`} dur="2s" repeatCount="indefinite"/>
-                <animate attributeName="stroke-opacity" values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
+            <g key={node.id}>
+              {/* pulse ring */}
+              <circle cx={node.x} cy={node.y} r={r + 4}
+                fill="none" stroke={c} strokeOpacity="0.25">
+                <animate attributeName="r"
+                  values={`${r + 2};${r + 7};${r + 2}`} dur="2s" repeatCount="indefinite"/>
+                <animate attributeName="stroke-opacity"
+                  values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
               </circle>
-              <circle cx={p.x} cy={p.y} r={r} fill="#131316" stroke={c} strokeWidth="1.5"/>
-              <text x={p.x} y={p.y - 1} textAnchor="middle" fontSize={isGateway ? 11 : 10} fontFamily="Geist Mono" fontWeight="700" fill="#EDEDEF" className="tnum">
+              {/* body */}
+              <circle cx={node.x} cy={node.y} r={r}
+                fill="#131316" stroke={c} strokeWidth="1.5"/>
+              {/* CPU % */}
+              <text x={node.x} y={node.y + (r >= 15 ? 1 : 2)}
+                textAnchor="middle" fontSize={fs} fontFamily="Geist Mono"
+                fontWeight="700" fill="#EDEDEF">
                 {Math.round(cpu)}
               </text>
-              <text x={p.x} y={p.y + 9} textAnchor="middle" fontSize="7" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="0.5">
-                {isGateway ? 'GATEWAY' : id.slice(4)}
-              </text>
+              {/* label below circle — only when circles are big enough */}
+              {r >= 11 && (
+                <text x={node.x} y={node.y + r + 9}
+                  textAnchor="middle" fontSize="7" fontFamily="Geist Mono"
+                  fill="#8B8B92" letterSpacing="0.5">
+                  {lbl}
+                </text>
+              )}
             </g>
           );
         })}
 
-        {DEVICES.map((d) => {
-          const parent = allNodePos[d.fogNode];
+        {/* Device dots orbiting their fog node */}
+        {dotDevices.map((d) => {
+          const parent = posMap[d.fogNode];
           if (!parent) return null;
-          const peers = DEVICES.filter((x) => x.fogNode === d.fogNode);
-          const idx = peers.indexOf(d);
+          const peers = dotDevices.filter((x) => x.fogNode === d.fogNode);
+          const idx   = peers.indexOf(d);
           const angle = (Math.PI * 2 * idx) / peers.length - Math.PI / 2;
-          const dist = d.fogNode === 'FOG-03' ? 32 : 23;
-          const x = parent.x + Math.cos(angle) * dist;
-          const y = parent.y + Math.sin(angle) * dist;
+          const x = parent.x + Math.cos(angle) * dotDist;
+          const y = parent.y + Math.sin(angle) * dotDist;
           const s = deviceState[d.id];
-          const c = s.status === 'WARNING' ? '#FFB224' : s.status === 'OFFLINE' ? '#4A4A52' : '#00DC82';
+          const c = s?.status === 'WARNING' ? '#FFB224'
+                  : s?.status === 'OFFLINE'  ? '#4A4A52' : '#00DC82';
           return (
             <circle key={d.id} cx={x} cy={y} r="1.8" fill={c}>
-              <title>{d.id} — {d.type}</title>
+              <title>{d.id}</title>
             </circle>
           );
         })}
       </svg>
+
       <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] font-mono">
         <span className="flex items-center gap-1.5 text-dim"><span className="w-1.5 h-1.5 rounded-full bg-accent"/>&lt;60%</span>
         <span className="flex items-center gap-1.5 text-dim"><span className="w-1.5 h-1.5 rounded-full bg-warn"/>60–80%</span>
@@ -348,14 +409,15 @@ function TopologyCard({ nodeCpu, deviceState, onOpen }) {
 }
 
 /* ─────────────────────────  CPU PER NODE  ───────────────────────── */
-function CpuPerNodeCard({ nodeCpu, onOpen }) {
-  const data = FOG_NODES.map((n) => ({ name: n.name, id: n.id, cpu: Math.round(nodeCpu[n.id] ?? 0) }));
+function CpuPerNodeCard({ nodeCpu, onOpen, simCounts }) {
+  const nodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
+  const data = nodes.map((n) => ({ name: n.name, id: n.id, cpu: Math.round(nodeCpu[n.id] ?? 0) }));
   return (
     <Card padding={20} layoutId="panel-cpu" onClick={() => onOpen('cpu')}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[13px] font-semibold tracking-tight">CPU per Node</h3>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">5 NODES</span>
+          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">{nodes.length} NODES</span>
           <span className="text-muted opacity-60">{I.expand}</span>
         </div>
       </div>
@@ -509,8 +571,9 @@ function AlertRow({ alert }) {
 }
 
 /* ─────────────────────────  BANDWIDTH  ───────────────────────── */
-function BandwidthCard({ bandwidth, onOpen }) {
-  const max = Math.max(...Object.values(bandwidth), 100);
+function BandwidthCard({ bandwidth, onOpen, simCounts }) {
+  const nodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
+  const max = Math.max(...nodes.map((n) => bandwidth[n.id] ?? 0), 100);
   return (
     <Card padding={20} className="h-[290px]" layoutId="panel-bandwidth" onClick={() => onOpen('bandwidth')}>
       <div className="flex items-center justify-between mb-3">
@@ -521,7 +584,7 @@ function BandwidthCard({ bandwidth, onOpen }) {
         </div>
       </div>
       <div className="flex flex-col gap-3.5">
-        {FOG_NODES.map((n) => {
+        {nodes.map((n) => {
           const v = bandwidth[n.id] ?? 0;
           const pct = (v / max) * 100;
           return <BandwidthBar key={n.id} node={n} v={v} pct={pct}/>;
@@ -656,17 +719,51 @@ function TypingLine({ text }) {
 }
 
 /* ─────────────────────────  DEVICES TABLE  ───────────────────────── */
-function DevicesTable({ deviceState, onOpen }) {
-  const cols = ['Device ID', 'Type', 'Fog Node', 'Latency', 'CPU', 'Status', 'Last Seen'];
+function DevicesTable({ rawDevices, deviceState, onOpen, simCounts }) {
+  const hasReal = rawDevices && rawDevices.length > 0;
+  const count   = simCounts?.devices ?? (hasReal ? rawDevices.length : DEVICES.length);
+
+  /* ── Build rows from real scan data or fall back to mock ── */
+  const rows = hasReal
+    ? rawDevices.slice(0, count).map((dev) => ({
+        key:      dev.ip ?? dev.id ?? String(Math.random()),
+        id:       dev.ip ?? dev.id ?? '—',
+        vendor:   dev.vendor ?? dev.type ?? 'Unknown Device',
+        fogNode:  dev.fog_node ?? dev.fogNode ?? dev.node ?? '—',
+        latency:  +(dev.latency ?? dev.execution_time ?? 0),
+        status:   (dev.status ?? 'active').toUpperCase(),
+        lastSeen: 'just now',
+        isMock:   false,
+      }))
+    : DEVICES.slice(0, count).map((d) => {
+        const s   = deviceState[d.id] ?? {};
+        const ago = Math.max(0, Math.round((Date.now() - (s.lastSeen ?? Date.now())) / 1000));
+        return {
+          key:      d.id,
+          id:       d.id,
+          vendor:   d.type,
+          fogNode:  d.fogNode,
+          latency:  s.latency ?? 0,
+          status:   s.status ?? 'ACTIVE',
+          lastSeen: ago === 0 ? 'just now' : `${ago}s ago`,
+          isMock:   true,
+        };
+      });
+
+  const onlineCount = rows.filter((r) => r.status !== 'OFFLINE').length;
+  const cols = ['Device ID', 'Vendor', 'Fog Node', 'Latency', 'Status', 'Last Seen'];
+
   return (
     <Card padding={0} layoutId="panel-devices" onClick={() => onOpen('devices')}>
       <div className="flex items-center justify-between px-5 py-4 border-b border-line">
         <div className="flex items-center gap-2.5">
           <h3 className="text-[13px] font-semibold tracking-tight">Connected Devices</h3>
-          <Pill tone="gray">12 / 12 ONLINE</Pill>
+          <Pill tone="gray">{onlineCount} / {rows.length} ONLINE</Pill>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">SORTED · DEVICE ID</span>
+          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">
+            {hasReal ? 'LIVE SCAN · IP' : 'SORTED · DEVICE ID'}
+          </span>
           <span className="text-muted opacity-60">{I.expand}</span>
         </div>
       </div>
@@ -680,31 +777,23 @@ function DevicesTable({ deviceState, onOpen }) {
             </tr>
           </thead>
           <tbody>
-            {DEVICES.map((d, i) => {
-              const s = deviceState[d.id];
-              const ago = Math.max(0, Math.round((Date.now() - s.lastSeen) / 1000));
-              const tone = s.status === 'ACTIVE' ? 'green' : s.status === 'WARNING' ? 'yellow' : 'gray';
+            {rows.map((r, i) => {
+              const latColor = r.latency > 100 ? '#FFB224' : '#00DC82';
+              const tone     = r.status === 'ACTIVE' ? 'green' : r.status === 'WARNING' ? 'yellow' : 'gray';
               return (
-                <tr key={d.id}
+                <tr key={r.key}
                     className="hover:bg-surface2 transition-colors duration-150"
-                    style={{ borderBottom: i === DEVICES.length - 1 ? 'none' : '1px solid #1A1A1F' }}>
-                  <td className="px-5 py-2.5 font-mono tnum text-text">{d.id}</td>
-                  <td className="px-5 py-2.5 text-dim">{d.type}</td>
-                  <td className="px-5 py-2.5"><Pill tone="neutral">{d.fogNode}</Pill></td>
-                  <td className="px-5 py-2.5 font-mono tnum" style={{ color: s.latency > 100 ? '#FFB224' : '#00DC82' }}>
-                    <FlashCell value={s.latency.toFixed(1)} tone={s.latency > 100 ? '#FFB224' : '#00DC82'}>
-                      {s.latency.toFixed(1)} <span className="text-muted">ms</span>
+                    style={{ borderBottom: i === rows.length - 1 ? 'none' : '1px solid #1A1A1F' }}>
+                  <td className="px-5 py-2.5 font-mono tnum" style={{ color: hasReal ? '#00DC82' : '#EDEDEF' }}>{r.id}</td>
+                  <td className="px-5 py-2.5 text-dim">{r.vendor}</td>
+                  <td className="px-5 py-2.5"><Pill tone="neutral">{r.fogNode}</Pill></td>
+                  <td className="px-5 py-2.5 font-mono tnum" style={{ color: latColor }}>
+                    <FlashCell value={r.latency.toFixed(1)} tone={latColor}>
+                      {r.latency.toFixed(1)} <span className="text-muted">ms</span>
                     </FlashCell>
                   </td>
-                  <td className="px-5 py-2.5 font-mono tnum text-text">
-                    <FlashCell value={Math.round(s.cpuUsage)}>
-                      {Math.round(s.cpuUsage)}<span className="text-muted">%</span>
-                    </FlashCell>
-                  </td>
-                  <td className="px-5 py-2.5"><Pill tone={tone} dot>{s.status}</Pill></td>
-                  <td className="px-5 py-2.5 font-mono tnum text-muted">
-                    {ago === 0 ? 'just now' : `${ago}s ago`}
-                  </td>
+                  <td className="px-5 py-2.5"><Pill tone={tone} dot>{r.status}</Pill></td>
+                  <td className="px-5 py-2.5 font-mono tnum text-muted">{r.lastSeen}</td>
                 </tr>
               );
             })}
@@ -715,155 +804,62 @@ function DevicesTable({ deviceState, onOpen }) {
   );
 }
 
-/* ─────────────────────────  SIM CONFIG CARD  ───────────────────────── */
-function SimConfigCard({ onRun }) {
-  const [fogNodes,          setFogNodes]          = useState(5);
-  const [devices,           setDevices]           = useState(12);
-  const [latencyThreshold,  setLatencyThreshold]  = useState(100);
-  const [status,            setStatus]            = useState('idle'); // idle | running | success | error
-  const [errorMsg,          setErrorMsg]          = useState('');
-
-  const handleRun = async () => {
-    setStatus('running');
-    setErrorMsg('');
-    try {
-      const res = await fetch('http://localhost:5000/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          num_fog_nodes:      fogNodes,
-          num_devices:        devices,
-          latency_threshold:  latencyThreshold,
-        }),
-      });
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
-      setStatus('success');
-      onRun?.();
-      setTimeout(() => setStatus('idle'), 3000);
-    } catch (err) {
-      setStatus('error');
-      setErrorMsg(err.message);
-    }
-  };
-
-  const inputCls =
-    'w-full h-8 px-3 rounded-[8px] border bg-bg font-mono text-[13px] tnum text-text ' +
-    'focus:outline-none transition-colors duration-150 ' +
-    'border-line focus:border-accent';
+/* ─────────────────────────  LIVE MONITOR BANNER  ───────────────────────── */
+function LiveMonitorBanner({ onRefresh, isLive }) {
+  const specs = [
+    { label: 'ENDPOINT', value: 'localhost:5000' },
+    { label: 'INTERVAL', value: '5 s'           },
+    { label: 'PROTOCOL', value: 'HTTP / REST'   },
+  ];
 
   return (
-    <Card padding={20} accentTop>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2.5">
-          <h3 className="text-[13px] font-semibold tracking-tight">Simulation Config</h3>
-          <AnimatePresence mode="wait">
-            {status === 'running' && (
-              <motion.div key="running"
-                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
-                transition={{ duration: 0.15, ease: EASE }}>
-                <Pill tone="yellow">RUNNING</Pill>
-              </motion.div>
-            )}
-            {status === 'success' && (
-              <motion.div key="success"
-                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
-                transition={{ duration: 0.15, ease: EASE }}>
-                <Pill tone="green">LAUNCHED</Pill>
-              </motion.div>
-            )}
-            {status === 'error' && (
-              <motion.div key="error"
-                initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
-                transition={{ duration: 0.15, ease: EASE }}>
-                <Pill tone="red">FAILED</Pill>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        <span className="text-[10px] font-mono text-muted tracking-[0.1em]">iFogSim v2 · POST /run</span>
-      </div>
+    <Card padding={16} accentTop>
+      <div className="flex items-center gap-5">
 
-      <div className="grid grid-cols-3 gap-4 mb-4">
-        <div>
-          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
-            Fog Nodes
-          </label>
-          <input
-            type="number" min="1" max="20"
-            value={fogNodes}
-            onChange={(e) => setFogNodes(Math.max(1, +e.target.value))}
-            className={inputCls}
-            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
-            Devices
-          </label>
-          <input
-            type="number" min="1" max="500"
-            value={devices}
-            onChange={(e) => setDevices(Math.max(1, +e.target.value))}
-            className={inputCls}
-            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[9px] font-mono text-muted tracking-[0.15em] uppercase mb-1.5">
-            Latency Threshold
-          </label>
-          <div className="relative">
-            <input
-              type="number" min="1" max="10000"
-              value={latencyThreshold}
-              onChange={(e) => setLatencyThreshold(Math.max(1, +e.target.value))}
-              className={inputCls + ' pr-9'}
-              style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-muted">
-              ms
-            </span>
+        {/* Status cluster */}
+        <div className="flex items-center gap-3 shrink-0">
+          <LiveDot size={7} color={isLive ? '#00DC82' : '#FFB224'} />
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-semibold tracking-tight">Live Network Monitor</span>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={isLive ? 'live' : 'conn'}
+                  initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -4 }}
+                  transition={{ duration: 0.15, ease: EASE }}
+                >
+                  <Pill tone={isLive ? 'green' : 'yellow'}>{isLive ? 'ACTIVE' : 'CONNECTING'}</Pill>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+            <div className="text-[10px] font-mono text-muted tracking-[0.08em] mt-0.5">
+              Auto-scanning fog network · iFogSim v2 · Polling every 5 s
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1">
-          <AnimatePresence>
-            {status === 'error' && errorMsg && (
-              <motion.span
-                key="err"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                transition={{ duration: 0.15, ease: EASE }}
-                className="text-[11px] font-mono text-crit"
-              >
-                {errorMsg}
-              </motion.span>
-            )}
-          </AnimatePresence>
+        {/* Spec pills — hidden on narrow layouts */}
+        <div className="hidden lg:flex items-center gap-1 flex-1">
+          {specs.map(({ label, value }) => (
+            <div key={label}
+              className="flex items-center gap-2 px-3 h-7 rounded-[6px] border border-line bg-bg"
+            >
+              <span className="text-[9px] font-mono text-muted tracking-[0.15em] uppercase">{label}</span>
+              <span className="text-[10px] font-mono text-dim">{value}</span>
+            </div>
+          ))}
         </div>
 
+        {/* Action button — pushed to the right */}
         <button
-          onClick={handleRun}
-          disabled={status === 'running'}
-          className="h-8 px-5 inline-flex items-center gap-2 text-[12px] font-semibold rounded-[6px] bg-accent text-[#0A1A12] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 shrink-0"
+          onClick={onRefresh}
+          className="ml-auto shrink-0 h-8 px-4 inline-flex items-center gap-2 text-[12px] font-semibold rounded-[6px] bg-accent text-[#0A1A12] hover:brightness-110 transition-all duration-150"
           style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
         >
-          {status === 'running' ? (
-            <>
-              <motion.span
-                animate={{ rotate: 360 }}
-                transition={{ duration: 0.9, ease: 'linear', repeat: Infinity }}
-                style={{ display: 'inline-block', lineHeight: 1 }}
-              >↻</motion.span>
-              Running…
-            </>
-          ) : (
-            'Run Simulation'
-          )}
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>{I.activity}</span>
+          Start Live Monitor
         </button>
+
       </div>
     </Card>
   );
