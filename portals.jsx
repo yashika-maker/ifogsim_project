@@ -739,25 +739,124 @@ function BandwidthPortal({ onClose }) {
 }
 
 /* ─────────────────────────  LOGS PORTAL  ───────────────────────── */
-function LogsPortal({ logs, onClose, simCounts }) {
-  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
+function LogsPortal({ onClose }) {
+  const [logs,   setLogs]   = useState([]);
   const [filter, setFilter] = useState('');
-  const [level, setLevel] = useState('ALL');
+  const [level,  setLevel]  = useState('ALL');
+  const idRef = useRef(0);
+
+  useEffect(() => {
+    const fetchAndLog = async () => {
+      const ts = Date.now();
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        const devices  = raw.devices  ?? [];
+        const gateways = devices.filter((d) => d.is_gateway);
+        const edges    = devices.filter((d) => !d.is_gateway);
+        const cpu      = +(raw.cpu_usage      ?? 0);
+        const lat      = +(raw.execution_time ?? 0);
+        const bw       = raw.bandwidth ?? {};
+        const sent     = +(bw.sent_kbps ?? 0);
+        const recv     = +(bw.recv_kbps ?? 0);
+        const gwIp     = gateways[0]?.ip ?? raw.local_ip ?? 'gateway';
+        // Use the fog-node name (Alpha, Beta…) when available, else the IP
+        const gwName   = gateways[0] ? (FOG_NODES[gateways.indexOf(gateways[0])]?.name ?? gwIp) : gwIp;
+        const subnet   = raw.network ?? 'subnet';
+
+        const entries = [];
+
+        // ── Device heartbeat (always) ─────────────────────────────
+        if (edges.length > 0) {
+          const dev = edges[Math.floor(Math.random() * edges.length)];
+          entries.push({
+            lvl: 'INFO',
+            m: `Heartbeat ${dev.ip} (${dev.vendor ?? 'device'}) → ${gwName}`,
+            node: gwIp,
+          });
+        } else if (devices.length > 0) {
+          const dev = devices[Math.floor(Math.random() * devices.length)];
+          entries.push({
+            lvl: 'INFO',
+            m: `Scan: ${dev.ip} (${dev.vendor ?? 'device'}) reachable`,
+            node: gwIp,
+          });
+        }
+
+        // ── CPU ───────────────────────────────────────────────────
+        if (cpu > 80) {
+          entries.push({ lvl: 'ERROR', m: `CPU saturation ${cpu.toFixed(1)}% on ${gwName} (${gwIp})`, node: gwIp });
+        } else if (cpu > 60) {
+          entries.push({ lvl: 'WARN',  m: `CPU elevated ${cpu.toFixed(1)}% — ${gwName}`, node: gwIp });
+        } else {
+          entries.push({ lvl: 'INFO',  m: `${gwName} CPU=${cpu.toFixed(1)}% bw=↑${sent.toFixed(0)} ↓${recv.toFixed(0)} KB/s`, node: gwIp });
+        }
+
+        // ── Latency ───────────────────────────────────────────────
+        if (lat > 130) {
+          entries.push({ lvl: 'ERROR', m: `Latency violation ${lat.toFixed(1)}ms via ${gwName} (${gwIp})`, node: gwIp });
+        } else if (lat > 100) {
+          entries.push({ lvl: 'WARN',  m: `Degraded link ${lat.toFixed(1)}ms avg — ${gwIp}`, node: gwIp });
+        }
+
+        // ── Bandwidth snapshot (occasional) ──────────────────────
+        if (Math.random() < 0.35 && (sent > 0 || recv > 0)) {
+          entries.push({
+            lvl: 'INFO',
+            m: `Bandwidth ↑${sent.toFixed(1)} ↓${recv.toFixed(1)} KB/s on ${gwIp}`,
+            node: gwIp,
+          });
+        }
+
+        // ── Scan summary (occasional) ─────────────────────────────
+        if (Math.random() < 0.25 && devices.length > 0) {
+          const gCount = gateways.length;
+          entries.push({
+            lvl: 'INFO',
+            m: `Scan complete: ${devices.length} device${devices.length !== 1 ? 's' : ''}, ${gCount} gateway${gCount !== 1 ? 's' : ''} on ${subnet}`,
+            node: gwIp,
+          });
+        }
+
+        setLogs((prev) => [
+          ...prev,
+          ...entries.map((e) => ({ ...e, id: ++idRef.current, ts })),
+        ].slice(-80));
+
+      } catch {
+        setLogs((prev) => [
+          ...prev,
+          { id: ++idRef.current, lvl: 'WARN', m: 'Network status unreachable — retrying in 5s', node: '—', ts },
+        ].slice(-80));
+      }
+    };
+
+    fetchAndLog();
+    const id = setInterval(fetchAndLog, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // ── Derived stats ─────────────────────────────────────────────
   const filtered = logs.filter((l) =>
     (level === 'ALL' || l.lvl === level) &&
     (filter === '' || l.m.toLowerCase().includes(filter.toLowerCase()))
   );
+
   const counts = { INFO: 0, WARN: 0, ERROR: 0 };
   logs.forEach((l) => { counts[l.lvl] = (counts[l.lvl] || 0) + 1; });
+
+  // BY NODE: keyed by real gateway IP from the tagged `node` field
   const byNode = {};
-  logs.forEach((l) => {
-    const m = l.m.match(/FOG-0\d/);
-    if (m) byNode[m[0]] = (byNode[m[0]] || 0) + 1;
-  });
+  logs.forEach((l) => { if (l.node && l.node !== '—') byNode[l.node] = (byNode[l.node] || 0) + 1; });
+  const nodeRows = Object.entries(byNode).sort((a, b) => b[1] - a[1]);
 
   return (
-    <PortalShell layoutId="panel-logs" title="System Logs" subtitle={`${logs.length} ENTRIES`} onClose={onClose}>
+    <PortalShell layoutId="panel-logs" title="System Logs"
+      subtitle={`${logs.length} ENTRIES · /api/network-status`} onClose={onClose}>
       <div className="p-6 grid grid-cols-12 gap-4 h-full">
+        {/* ── Log stream ── */}
         <motion.div {...stagger(0)} className="col-span-9 bg-bg border border-line rounded-[10px] flex flex-col overflow-hidden" style={{ minHeight: 580 }}>
           <div className="px-4 py-3 border-b border-line flex items-center gap-3">
             <div className="flex-1 flex items-center gap-2 bg-[#0A0A0B] border border-line rounded-[6px] px-2.5 h-8">
@@ -765,7 +864,7 @@ function LogsPortal({ logs, onClose, simCounts }) {
               <input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter logs..."
+                placeholder="Filter by IP, message..."
                 className="flex-1 bg-transparent text-[12px] font-mono text-text placeholder:text-muted outline-none"
               />
             </div>
@@ -778,21 +877,30 @@ function LogsPortal({ logs, onClose, simCounts }) {
               ))}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-5 py-3 font-mono" style={{ background: '#050505', fontSize: 13, lineHeight: 1.7 }}>
+          <div className="flex-1 overflow-y-auto px-5 py-3 font-mono"
+            style={{ background: '#050505', fontSize: 13, lineHeight: 1.7 }}>
             {filtered.map((l) => {
               const color = l.lvl === 'ERROR' ? '#E5484D' : l.lvl === 'WARN' ? '#FFB224' : '#22D3EE';
               return (
                 <div key={l.id} className="flex gap-3 whitespace-nowrap">
-                  <span className="text-muted tnum shrink-0">{new Date(l.ts).toLocaleTimeString('en-GB', { hour12: false })}</span>
+                  <span className="text-muted tnum shrink-0">
+                    {new Date(l.ts).toLocaleTimeString('en-GB', { hour12: false })}
+                  </span>
                   <span style={{ color, width: 56 }} className="font-medium shrink-0">[{l.lvl}]</span>
                   <span className="text-[#C9C9CE] truncate">{l.m}</span>
                 </div>
               );
             })}
-            {filtered.length === 0 && <div className="text-muted">— no matches —</div>}
+            {logs.length === 0 && (
+              <div className="text-muted">Connecting to /api/network-status…</div>
+            )}
+            {logs.length > 0 && filtered.length === 0 && (
+              <div className="text-muted">— no matches —</div>
+            )}
           </div>
         </motion.div>
 
+        {/* ── Side panels ── */}
         <motion.div {...stagger(1)} className="col-span-3 flex flex-col gap-3">
           <div className="bg-bg border border-line rounded-[10px] p-4">
             <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">BY LEVEL</div>
@@ -808,12 +916,15 @@ function LogsPortal({ logs, onClose, simCounts }) {
           </div>
           <div className="bg-bg border border-line rounded-[10px] p-4">
             <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">BY NODE</div>
-            {activeNodes.map((n) => (
-              <div key={n.id} className="flex items-center justify-between text-[11px] font-mono py-1">
-                <span className="text-dim">{n.id}</span>
-                <span className="tnum text-text">{byNode[n.id] || 0}</span>
-              </div>
-            ))}
+            {nodeRows.length > 0
+              ? nodeRows.map(([ip, count]) => (
+                  <div key={ip} className="flex items-center justify-between text-[11px] font-mono py-1">
+                    <span className="text-dim">{ip}</span>
+                    <span className="tnum text-text">{count}</span>
+                  </div>
+                ))
+              : <div className="text-[11px] font-mono text-muted">Scanning…</div>
+            }
           </div>
         </motion.div>
       </div>
@@ -822,47 +933,154 @@ function LogsPortal({ logs, onClose, simCounts }) {
 }
 
 /* ─────────────────────────  DEVICES PORTAL  ───────────────────────── */
-function DevicesPortal({ deviceState, onClose }) {
+function DevicesPortal({ onClose }) {
+  const [devices, setDevices] = useState([]);
+  const [query,   setQuery]   = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        const devList = raw.devices ?? raw.scan_results ?? null;
+        if (devList) {
+          const arr = Array.isArray(devList)
+            ? devList
+            : Object.entries(devList).map(([ip, v]) =>
+                typeof v === 'object' ? { ip, ...v } : { ip, latency: +v }
+              );
+          if (arr.length > 0) {
+            setDevices(arr);
+            setLoading(false);
+          }
+        }
+      } catch {
+        // keep existing data on error
+        setLoading(false);
+      }
+    };
+    fetchData();
+    const id = setInterval(fetchData, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const visible = query.trim()
+    ? devices.filter((d) => {
+        const q = query.toLowerCase();
+        return (d.ip ?? '').includes(q) || (d.vendor ?? '').toLowerCase().includes(q);
+      })
+    : devices;
+
   return (
-    <PortalShell layoutId="panel-devices" title="Connected Devices" subtitle={`${DEVICES.length} REGISTERED`} onClose={onClose}
+    <PortalShell layoutId="panel-devices" title="Connected Devices"
+      subtitle={loading ? 'SCANNING…' : `${devices.length} DEVICE${devices.length !== 1 ? 'S' : ''} · /api/network-status`}
+      onClose={onClose}
       headerRight={
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-[#0A0A0B] border border-line rounded-[6px] px-2.5 h-8">
-            <span className="text-muted">{I.search}</span>
-            <input placeholder="Search devices..." className="bg-transparent text-[11px] font-mono text-text placeholder:text-muted outline-none w-32"/>
-          </div>
+        <div className="flex items-center gap-2 bg-[#0A0A0B] border border-line rounded-[6px] px-2.5 h-8">
+          <span className="text-muted">{I.search}</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by IP or vendor…"
+            className="bg-transparent text-[11px] font-mono text-text placeholder:text-muted outline-none w-40"
+          />
         </div>
       }>
-      <div className="p-6 grid grid-cols-4 gap-4">
-        {DEVICES.map((d, i) => {
-          const s = deviceState[d.id];
-          const tone = s.status === 'WARNING' ? 'yellow' : 'green';
-          const color = s.latency > 100 ? '#FFB224' : '#00DC82';
-          return (
-            <motion.div key={d.id} {...stagger(i * 0.5)} className="bg-bg border border-line rounded-[10px] p-4 hover:border-line2 transition-colors duration-150">
-              <div className="flex items-center justify-between mb-3">
-                <div className="font-mono tnum text-[12px] text-text">{d.id}</div>
-                <Pill tone={tone} dot>{s.status}</Pill>
-              </div>
-              <div className="text-[14px] font-medium mb-1">{d.type}</div>
-              <div className="text-[10px] font-mono text-muted tracking-[0.1em] mb-4">{d.fogNode}</div>
-              <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
-                <div>
-                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">LATENCY</div>
-                  <div className="text-[16px] font-mono font-extrabold tnum" style={{ color }}>
-                    {s.latency.toFixed(1)}<span className="text-[10px] text-muted ml-0.5">ms</span>
-                  </div>
+      <div className="p-6">
+
+        {/* Loading skeleton */}
+        {loading && devices.length === 0 && (
+          <div className="grid grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <motion.div key={i}
+                animate={{ opacity: [0.3, 0.6, 0.3] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: i * 0.15 }}
+                className="bg-bg border border-line rounded-[10px] p-4 space-y-3">
+                <div className="h-3 w-24 rounded bg-line"/>
+                <div className="h-3 w-32 rounded bg-line"/>
+                <div className="h-3 w-20 rounded bg-line"/>
+                <div className="pt-3 border-t border-line grid grid-cols-2 gap-2">
+                  <div className="h-6 rounded bg-line"/>
+                  <div className="h-6 rounded bg-line"/>
                 </div>
-                <div>
-                  <div className="text-[9px] font-mono text-muted tracking-[0.1em]">CPU</div>
-                  <div className="text-[16px] font-mono font-extrabold tnum text-text">
-                    {Math.round(s.cpuUsage)}<span className="text-[10px] text-muted ml-0.5">%</span>
+              </motion.div>
+            ))}
+          </div>
+        )}
+
+        {/* Real device grid */}
+        {visible.length > 0 && (
+          <div className="grid grid-cols-4 gap-4">
+            {visible.map((d, i) => {
+              const ip      = d.ip ?? `device-${i}`;
+              const vendor  = d.vendor ?? 'Unknown Device';
+              const latency = +(d.latency ?? 0);
+              const status  = (d.status ?? 'active').toUpperCase();
+              const isGW    = d.is_gateway ?? false;
+              const tone    = status === 'WARNING' ? 'yellow' : 'green';
+              const latColor = latency > 100 ? '#FFB224' : '#00DC82';
+
+              return (
+                <motion.div key={ip + i} {...stagger(i)}
+                  className="bg-bg border border-line rounded-[10px] p-4 hover:border-line2 transition-colors duration-150">
+
+                  {/* Top row: IP + status */}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="font-mono tnum text-[11px] tracking-[0.05em]" style={{ color: '#00DC82' }}>
+                      {ip}
+                    </div>
+                    <Pill tone={tone} dot>{status}</Pill>
                   </div>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
+
+                  {/* Vendor name */}
+                  <div className="text-[13px] font-semibold tracking-tight mb-0.5 truncate" title={vendor}>
+                    {vendor}
+                  </div>
+
+                  {/* Role badge */}
+                  <div className="text-[10px] font-mono tracking-[0.1em] mb-3"
+                    style={{ color: isGW ? '#22D3EE' : '#4A4A52' }}>
+                    {isGW ? '◈ FOG GATEWAY' : '○ EDGE DEVICE'}
+                  </div>
+
+                  {/* Stats */}
+                  <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
+                    <div>
+                      <div className="text-[9px] font-mono text-muted tracking-[0.1em] uppercase">Latency</div>
+                      <div className="text-[16px] font-mono font-extrabold tnum" style={{ color: latColor }}>
+                        {latency > 0 ? latency.toFixed(1) : '—'}
+                        <span className="text-[10px] text-muted ml-0.5">ms</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] font-mono text-muted tracking-[0.1em] uppercase">Role</div>
+                      <div className="text-[13px] font-mono font-semibold" style={{ color: isGW ? '#22D3EE' : '#EDEDEF' }}>
+                        {isGW ? 'Gateway' : 'Device'}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Empty state after filter */}
+        {!loading && visible.length === 0 && devices.length > 0 && (
+          <div className="flex items-center justify-center h-40 text-[13px] font-mono text-muted">
+            No devices match "{query}"
+          </div>
+        )}
+
+        {/* Nothing from server yet */}
+        {!loading && devices.length === 0 && (
+          <div className="flex items-center justify-center h-40 text-[13px] font-mono text-muted">
+            No devices found — is the scanner running?
+          </div>
+        )}
       </div>
     </PortalShell>
   );

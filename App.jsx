@@ -220,20 +220,39 @@ function App() {
   }, []);
 
   const handleExport = useCallback(() => {
-    const rows = [
-      ['Device', 'Type', 'Fog Node', 'Latency (ms)', 'CPU (%)', 'Status', 'Last Seen'],
-      ...DEVICES.map((d) => {
-        const s = deviceState[d.id];
-        return [d.id, d.type, d.fogNode, s.latency.toFixed(1), s.cpuUsage, s.status, new Date(s.lastSeen).toISOString()];
-      }),
-    ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
+    const ts = new Date().toISOString();
+
+    // Prefer real scanned devices; warn and bail if none available yet
+    if (rawDevices.length === 0) {
+      alert('No live network data yet — wait for the scan to complete and try again.');
+      return;
+    }
+
+    // Quote a CSV cell: wrap in double-quotes, escape inner quotes
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+    const header = ['IP Address', 'Hostname', 'Vendor / Device', 'MAC Address', 'Role', 'Latency (ms)', 'Status', 'Scanned At'];
+
+    const dataRows = rawDevices.map((d) => [
+      q(d.ip        ?? ''),
+      q(d.hostname  ?? ''),
+      q(d.vendor    ?? 'Unknown Device'),
+      q(d.mac       ?? ''),
+      q(d.is_gateway ? 'FOG GATEWAY' : 'EDGE DEVICE'),
+      q(d.latency != null ? (+d.latency).toFixed(1) : '0.0'),
+      q((d.status  ?? 'active').toUpperCase()),
+      q(ts),
+    ]);
+
+    const csv = [header.map(q), ...dataRows].map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `fogwatch-${Date.now()}.csv`; a.click();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = `fogwatch-scan-${Date.now()}.csv`;
+    a.click();
     URL.revokeObjectURL(url);
-  }, [deviceState]);
+  }, [rawDevices]);
 
   /* ─── Keyboard shortcuts ─── */
   useEffect(() => {
@@ -340,9 +359,9 @@ function App() {
         {openPortal === 'bandwidth' &&
           <BandwidthPortal key="bandwidth" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'logs' &&
-          <LogsPortal key="logs" logs={logs} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <LogsPortal key="logs" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'devices' &&
-          <DevicesPortal key="devices" deviceState={deviceState} onClose={() => setOpenPortal(null)}/>}
+          <DevicesPortal key="devices" onClose={() => setOpenPortal(null)}/>}
         {openPortal && openPortal.startsWith('kpi-') &&
           <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} onClose={() => setOpenPortal(null)}/>}
       </AnimatePresence>
