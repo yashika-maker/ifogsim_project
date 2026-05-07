@@ -1,254 +1,98 @@
-Cluster formation : Parent node : proxy-server-8 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-7 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-9 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-4 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-3 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-6 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-5 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-0 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-2 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-1 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-11 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-10 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-13 -> cluster Nodes : L2-0, 
-Parent node : proxy-server-12 -> cluster Nodes : L2-0, 
+Cluster formation : Parent node : proxy-server-0 -> cluster Nodes : L2-0, L2-1, L2-2, 
+Parent node : proxy-server-1 -> cluster Nodes : L2-0, L2-1, L2-2, 
 
 Routing Table : 
-proxy-server-8 : {proxy-server-8=proxy-server-8, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-7 : {proxy-server-8=cloud, proxy-server-7=proxy-server-7, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-9 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=proxy-server-9, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-4 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=proxy-server-4, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-3 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=proxy-server-3, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-m-0-0 : {proxy-server-8=L2-0, proxy-server-7=L2-0, proxy-server-9=L2-0, proxy-server-4=L2-0, proxy-server-3=L2-0, m-0-0=m-0-0, proxy-server-6=L2-0, proxy-server-5=L2-0, proxy-server-0=L2-0, L2-0=L2-0, proxy-server-2=L2-0, proxy-server-1=L2-0, cloud=L2-0, proxy-server-11=L2-0, proxy-server-10=L2-0, proxy-server-13=L2-0, proxy-server-12=L2-0}
-proxy-server-6 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=proxy-server-6, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-5 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=proxy-server-5, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-0 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=proxy-server-0, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-L2-0 : {proxy-server-8=proxy-server-13, proxy-server-7=proxy-server-13, proxy-server-9=proxy-server-13, proxy-server-4=proxy-server-13, proxy-server-3=proxy-server-13, m-0-0=m-0-0, proxy-server-6=proxy-server-13, proxy-server-5=proxy-server-13, proxy-server-0=proxy-server-13, L2-0=L2-0, proxy-server-2=proxy-server-13, proxy-server-1=proxy-server-13, cloud=proxy-server-13, proxy-server-11=proxy-server-13, proxy-server-10=proxy-server-13, proxy-server-13=proxy-server-13, proxy-server-12=proxy-server-13}
-proxy-server-2 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=proxy-server-2, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-1 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=proxy-server-1, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-cloud : {proxy-server-8=proxy-server-8, proxy-server-7=proxy-server-7, proxy-server-9=proxy-server-9, proxy-server-4=proxy-server-4, proxy-server-3=proxy-server-3, m-0-0=proxy-server-13, proxy-server-6=proxy-server-6, proxy-server-5=proxy-server-5, proxy-server-0=proxy-server-0, L2-0=proxy-server-13, proxy-server-2=proxy-server-2, proxy-server-1=proxy-server-1, cloud=cloud, proxy-server-11=proxy-server-11, proxy-server-10=proxy-server-10, proxy-server-13=proxy-server-13, proxy-server-12=proxy-server-12}
-proxy-server-11 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=proxy-server-11, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-10 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=proxy-server-10, proxy-server-13=cloud, proxy-server-12=cloud}
-proxy-server-13 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=L2-0, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=L2-0, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=proxy-server-13, proxy-server-12=cloud}
-proxy-server-12 : {proxy-server-8=cloud, proxy-server-7=cloud, proxy-server-9=cloud, proxy-server-4=cloud, proxy-server-3=cloud, m-0-0=cloud, proxy-server-6=cloud, proxy-server-5=cloud, proxy-server-0=cloud, L2-0=cloud, proxy-server-2=cloud, proxy-server-1=cloud, cloud=cloud, proxy-server-11=cloud, proxy-server-10=cloud, proxy-server-13=cloud, proxy-server-12=proxy-server-12}
+m-0-2 : {m-0-2=m-0-2, m-1-1=L2-0, m-2-0=L2-0, m-0-1=L2-0, m-1-0=L2-0, m-1-2=L2-0, m-0-0=L2-0, proxy-server-0=L2-0, L2-2=L2-0, L2-1=L2-0, L2-0=L2-0, proxy-server-1=L2-0, cloud=L2-0}
+m-1-1 : {m-0-2=L2-1, m-1-1=m-1-1, m-2-0=L2-1, m-0-1=L2-1, m-1-0=L2-1, m-1-2=L2-1, m-0-0=L2-1, proxy-server-0=L2-1, L2-2=L2-1, L2-1=L2-1, L2-0=L2-1, proxy-server-1=L2-1, cloud=L2-1}
+m-2-0 : {m-0-2=L2-2, m-1-1=L2-2, m-2-0=m-2-0, m-0-1=L2-2, m-1-0=L2-2, m-1-2=L2-2, m-0-0=L2-2, proxy-server-0=L2-2, L2-2=L2-2, L2-1=L2-2, L2-0=L2-2, proxy-server-1=L2-2, cloud=L2-2}
+m-0-1 : {m-0-2=L2-0, m-1-1=L2-0, m-2-0=L2-0, m-0-1=m-0-1, m-1-0=L2-0, m-1-2=L2-0, m-0-0=L2-0, proxy-server-0=L2-0, L2-2=L2-0, L2-1=L2-0, L2-0=L2-0, proxy-server-1=L2-0, cloud=L2-0}
+m-1-0 : {m-0-2=L2-1, m-1-1=L2-1, m-2-0=L2-1, m-0-1=L2-1, m-1-0=m-1-0, m-1-2=L2-1, m-0-0=L2-1, proxy-server-0=L2-1, L2-2=L2-1, L2-1=L2-1, L2-0=L2-1, proxy-server-1=L2-1, cloud=L2-1}
+m-1-2 : {m-0-2=L2-1, m-1-1=L2-1, m-2-0=L2-1, m-0-1=L2-1, m-1-0=L2-1, m-1-2=m-1-2, m-0-0=L2-1, proxy-server-0=L2-1, L2-2=L2-1, L2-1=L2-1, L2-0=L2-1, proxy-server-1=L2-1, cloud=L2-1}
+m-0-0 : {m-0-2=L2-0, m-1-1=L2-0, m-2-0=L2-0, m-0-1=L2-0, m-1-0=L2-0, m-1-2=L2-0, m-0-0=m-0-0, proxy-server-0=L2-0, L2-2=L2-0, L2-1=L2-0, L2-0=L2-0, proxy-server-1=L2-0, cloud=L2-0}
+proxy-server-0 : {m-0-2=L2-0, m-1-1=cloud, m-2-0=cloud, m-0-1=cloud, m-1-0=cloud, m-1-2=cloud, m-0-0=cloud, proxy-server-0=proxy-server-0, L2-2=cloud, L2-1=cloud, L2-0=cloud, proxy-server-1=cloud, cloud=cloud}
+L2-2 : {m-0-2=proxy-server-1, m-1-1=L2-1, m-2-0=m-2-0, m-0-1=L2-0, m-1-0=L2-1, m-1-2=L2-1, m-0-0=L2-0, proxy-server-0=proxy-server-1, L2-2=L2-2, L2-1=L2-1, L2-0=L2-0, proxy-server-1=proxy-server-1, cloud=proxy-server-1}
+L2-1 : {m-0-2=proxy-server-1, m-1-1=m-1-1, m-2-0=L2-2, m-0-1=L2-0, m-1-0=m-1-0, m-1-2=m-1-2, m-0-0=L2-0, proxy-server-0=proxy-server-1, L2-2=L2-2, L2-1=L2-1, L2-0=L2-0, proxy-server-1=proxy-server-1, cloud=proxy-server-1}
+L2-0 : {m-0-2=proxy-server-1, m-1-1=L2-1, m-2-0=L2-2, m-0-1=m-0-1, m-1-0=L2-1, m-1-2=L2-1, m-0-0=m-0-0, proxy-server-0=proxy-server-1, L2-2=L2-2, L2-1=L2-1, L2-0=L2-0, proxy-server-1=proxy-server-1, cloud=proxy-server-1}
+proxy-server-1 : {m-0-2=cloud, m-1-1=L2-1, m-2-0=L2-2, m-0-1=L2-0, m-1-0=L2-1, m-1-2=L2-1, m-0-0=L2-0, proxy-server-0=cloud, L2-2=L2-2, L2-1=L2-1, L2-0=L2-0, proxy-server-1=proxy-server-1, cloud=cloud}
+cloud : {m-0-2=proxy-server-0, m-1-1=proxy-server-1, m-2-0=proxy-server-1, m-0-1=proxy-server-1, m-1-0=proxy-server-1, m-1-2=proxy-server-1, m-0-0=proxy-server-1, proxy-server-0=proxy-server-0, L2-2=proxy-server-1, L2-1=proxy-server-1, L2-0=proxy-server-1, proxy-server-1=proxy-server-1, cloud=cloud}
 
 
 Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 3.933041
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
 Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.058459
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
 Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.051
+Placement Algorithm Completed. Time : 5.004334
 L2-0 : ECGFeature_Extractor , 
 
 Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-0-1 under Launch module
+Module clientcreated on m-0-2 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-1 successful.
+Placement of operator ECGFeature_Extractor on device L2-1 successful.
+Placement Algorithm Completed. Time : 0.087625
+L2-1 : ECGFeature_Extractor , 
+
+Module clientcreated on m-1-0 under Launch module
+Module clientcreated on m-1-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-2 successful.
+Placement Algorithm Completed. Time : 0.0585
+L2-2 : ECGFeature_Extractor , 
+
+Module clientcreated on m-2-0 under Launch module
 Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.047666
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
 Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.05025
+Placement Algorithm Completed. Time : 0.08375
 L2-0 : ECGFeature_Extractor , 
 
 Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.046833
-L2-0 : ECGFeature_Extractor , 
+Module clientcreated on m-0-1 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-1 successful.
+Placement of operator ECGFeature_Extractor on device L2-1 successful.
+Placement of operator ECGFeature_Extractor on device L2-1 successful.
+Placement Algorithm Completed. Time : 0.117084
+L2-1 : ECGFeature_Extractor , 
 
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.047333
-L2-0 : ECGFeature_Extractor , 
+Module clientcreated on m-1-0 under Launch module
+Module clientcreated on m-1-1 under Launch module
+Module clientcreated on m-1-2 under Launch module
+Placement of operator ECGFeature_Extractor on device L2-2 successful.
+Placement Algorithm Completed. Time : 0.053625
+L2-2 : ECGFeature_Extractor , 
 
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.047583
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.048667
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.046125
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.046959
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.044
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.040834
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
-Placement of operator ECGFeature_Extractor on device L2-0 successful.
-Placement Algorithm Completed. Time : 0.046834
-L2-0 : ECGFeature_Extractor , 
-
-Module clientcreated on m-0-0 under Launch module
+Module clientcreated on m-2-0 under Launch module
 Module ECGFeature_Extractorcreated on L2-0 under Launch module
 Service Discovery Info ADDED (device:6) for microservice :ECGFeature_Extractor , destDevice : 5
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:11) for microservice :ECGFeature_Extractor , destDevice : 10
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
+Service Discovery Info ADDED (device:9) for microservice :ECGFeature_Extractor , destDevice : 5
+Service Discovery Info ADDED (device:12) for microservice :ECGFeature_Extractor , destDevice : 5
+Module ECGFeature_Extractorcreated on L2-1 under Launch module
 Service Discovery Info ADDED (device:16) for microservice :ECGFeature_Extractor , destDevice : 15
+Service Discovery Info ADDED (device:19) for microservice :ECGFeature_Extractor , destDevice : 15
+Module ECGFeature_Extractorcreated on L2-2 under Launch module
+Service Discovery Info ADDED (device:23) for microservice :ECGFeature_Extractor , destDevice : 22
 Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:21) for microservice :ECGFeature_Extractor , destDevice : 20
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:26) for microservice :ECGFeature_Extractor , destDevice : 25
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:31) for microservice :ECGFeature_Extractor , destDevice : 30
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:36) for microservice :ECGFeature_Extractor , destDevice : 35
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 40
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:46) for microservice :ECGFeature_Extractor , destDevice : 45
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:51) for microservice :ECGFeature_Extractor , destDevice : 50
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:56) for microservice :ECGFeature_Extractor , destDevice : 55
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:61) for microservice :ECGFeature_Extractor , destDevice : 60
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:66) for microservice :ECGFeature_Extractor , destDevice : 65
-Module ECGFeature_Extractorcreated on L2-0 under Launch module
-Service Discovery Info ADDED (device:71) for microservice :ECGFeature_Extractor , destDevice : 70
-Placement Algorithm Completed. Time : 0.018959
+Service Discovery Info ADDED (device:28) for microservice :ECGFeature_Extractor , destDevice : 27
+Service Discovery Info ADDED (device:31) for microservice :ECGFeature_Extractor , destDevice : 27
+Module ECGFeature_Extractorcreated on L2-1 under Launch module
+Service Discovery Info ADDED (device:35) for microservice :ECGFeature_Extractor , destDevice : 34
+Service Discovery Info ADDED (device:38) for microservice :ECGFeature_Extractor , destDevice : 34
+Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 34
+Module ECGFeature_Extractorcreated on L2-2 under Launch module
+Service Discovery Info ADDED (device:45) for microservice :ECGFeature_Extractor , destDevice : 44
+Placement Algorithm Completed. Time : 0.0645
 
-Placement Algorithm Completed. Time : 0.015584
-
-Placement Algorithm Completed. Time : 0.014625
-
-Placement Algorithm Completed. Time : 0.013209
-
-Placement Algorithm Completed. Time : 0.013791
-
-Placement Algorithm Completed. Time : 0.011917
-
-Placement Algorithm Completed. Time : 0.011417
-
-Placement Algorithm Completed. Time : 0.012917
-
-Placement Algorithm Completed. Time : 0.014292
-
-Placement Algorithm Completed. Time : 0.01275
-
-Placement Algorithm Completed. Time : 0.013458
-
-Placement Algorithm Completed. Time : 0.012792
-
-Placement Algorithm Completed. Time : 0.015125
-
-Placement Algorithm Completed. Time : 0.0135
+Placement Algorithm Completed. Time : 0.063208
 
 Service Discovery Info ADDED (device:6) for microservice :ECGFeature_Extractor , destDevice : 5
-Service Discovery Info ADDED (device:11) for microservice :ECGFeature_Extractor , destDevice : 10
+Service Discovery Info ADDED (device:9) for microservice :ECGFeature_Extractor , destDevice : 5
+Service Discovery Info ADDED (device:12) for microservice :ECGFeature_Extractor , destDevice : 5
 Service Discovery Info ADDED (device:16) for microservice :ECGFeature_Extractor , destDevice : 15
-Service Discovery Info ADDED (device:21) for microservice :ECGFeature_Extractor , destDevice : 20
-Service Discovery Info ADDED (device:26) for microservice :ECGFeature_Extractor , destDevice : 25
-Service Discovery Info ADDED (device:31) for microservice :ECGFeature_Extractor , destDevice : 30
-Service Discovery Info ADDED (device:36) for microservice :ECGFeature_Extractor , destDevice : 35
-Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 40
-Service Discovery Info ADDED (device:46) for microservice :ECGFeature_Extractor , destDevice : 45
-Service Discovery Info ADDED (device:51) for microservice :ECGFeature_Extractor , destDevice : 50
-Service Discovery Info ADDED (device:56) for microservice :ECGFeature_Extractor , destDevice : 55
-Service Discovery Info ADDED (device:61) for microservice :ECGFeature_Extractor , destDevice : 60
-Service Discovery Info ADDED (device:66) for microservice :ECGFeature_Extractor , destDevice : 65
-Service Discovery Info ADDED (device:71) for microservice :ECGFeature_Extractor , destDevice : 70
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
-Service Discovery Information Missing
-Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
+Service Discovery Info ADDED (device:19) for microservice :ECGFeature_Extractor , destDevice : 15
+Service Discovery Info ADDED (device:23) for microservice :ECGFeature_Extractor , destDevice : 22
+Service Discovery Info ADDED (device:28) for microservice :ECGFeature_Extractor , destDevice : 27
+Service Discovery Info ADDED (device:31) for microservice :ECGFeature_Extractor , destDevice : 27
+Service Discovery Info ADDED (device:35) for microservice :ECGFeature_Extractor , destDevice : 34
+Service Discovery Info ADDED (device:38) for microservice :ECGFeature_Extractor , destDevice : 34
+Service Discovery Info ADDED (device:41) for microservice :ECGFeature_Extractor , destDevice : 34
+Service Discovery Info ADDED (device:45) for microservice :ECGFeature_Extractor , destDevice : 44
 Service Discovery Information Missing
 Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
 Service Discovery Information Missing
@@ -708,77 +552,43 @@ Service DiscoveryInfo missing. Tuple routing stopped for : ECG_Analyser
 =========================================
 ============== RESULTS ==================
 =========================================
-EXECUTION TIME : 341
+EXECUTION TIME : 279
 =========================================
 APPLICATION LOOP DELAYS
 =========================================
-[ECG, client, ECGFeature_Extractor, client, DISPLAY] ---> 52.003324216527034
+[ECG, client, ECGFeature_Extractor, client, DISPLAY] ---> 54.85307050147619
 =========================================
 TUPLE CPU EXECUTION DELAY
 =========================================
-ECG_FEATURE_ANALYSIS ---> 0.12810938835300067
-ECG ---> 4.781267167185497
-_SENSOR ---> 1.3397410460006611
+ECG_FEATURE_ANALYSIS ---> 0.12187202608582802
+ECG ---> 4.4976072213437295
+_SENSOR ---> 1.4164415961533279
 =========================================
 cloud : Energy Consumed = 2664000.0
 proxy-server-0 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 180006.28831933293
-m-0-0 : Energy Consumed = 174681.23952666653
+L2-0 : Energy Consumed = 210242.53642199928
+m-0-0 : Energy Consumed = 173635.5635000001
+m-0-1 : Energy Consumed = 173548.6941666669
+m-0-2 : Energy Consumed = 173613.88349333298
+L2-1 : Energy Consumed = 179169.95537339905
+m-1-0 : Energy Consumed = 174673.35341999997
+m-1-1 : Energy Consumed = 174680.951093334
+L2-2 : Energy Consumed = 180070.2759096662
+m-2-0 : Energy Consumed = 174674.78201333314
 cloud : Energy Consumed = 2664000.0
 proxy-server-1 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 173859.8141066669
-m-0-0 : Energy Consumed = 174665.70824
-cloud : Energy Consumed = 2664000.0
-proxy-server-2 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179975.92808033281
-m-0-0 : Energy Consumed = 174680.65926666654
-cloud : Energy Consumed = 2664000.0
-proxy-server-3 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 173705.30359900033
-m-0-0 : Energy Consumed = 174695.44741333337
-cloud : Energy Consumed = 2664000.0
-proxy-server-4 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179941.74292933304
-m-0-0 : Energy Consumed = 174681.2395266665
-cloud : Energy Consumed = 2664000.0
-proxy-server-5 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 173803.1575976669
-m-0-0 : Energy Consumed = 174669.88882666707
-cloud : Energy Consumed = 2664000.0
-proxy-server-6 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179974.09530999957
-m-0-0 : Energy Consumed = 174681.23952666647
-cloud : Energy Consumed = 2664000.0
-proxy-server-7 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 174456.26132166697
-m-0-0 : Energy Consumed = 174666.86875999998
-cloud : Energy Consumed = 2664000.0
-proxy-server-8 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179801.33678466623
-m-0-0 : Energy Consumed = 174680.6592666665
-cloud : Energy Consumed = 2664000.0
-proxy-server-9 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 174234.57579700023
-m-0-0 : Energy Consumed = 174694.86715333333
-cloud : Energy Consumed = 2664000.0
-proxy-server-10 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179898.71266933286
-m-0-0 : Energy Consumed = 174656.29852666592
-cloud : Energy Consumed = 2664000.0
-proxy-server-11 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 174250.06669060027
-m-0-0 : Energy Consumed = 174684.7210866667
-cloud : Energy Consumed = 2664000.0
-proxy-server-12 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 179748.1067593329
-m-0-0 : Energy Consumed = 174681.2395266665
-cloud : Energy Consumed = 2664000.0
-proxy-server-13 : Energy Consumed = 166866.59999999995
-L2-0 : Energy Consumed = 174118.74471193357
-m-0-0 : Energy Consumed = 174684.7210866667
+L2-0 : Energy Consumed = 179312.7839623323
+m-0-0 : Energy Consumed = 174680.81535999995
+m-0-1 : Energy Consumed = 174680.95109333398
+L2-1 : Energy Consumed = 208917.85783646608
+m-1-0 : Energy Consumed = 173687.9226333334
+m-1-1 : Energy Consumed = 173811.90485333352
+m-1-2 : Energy Consumed = 173650.97601999942
+L2-2 : Energy Consumed = 174113.4535836668
+m-2-0 : Energy Consumed = 174685.84767333337
 
 Cost of execution in cloud = 0.0
-Total network usage = 53555.0
+Total network usage = 46005.0
 =========================================
 APPLICATION QOS SATISFACTION
 =========================================

@@ -1,0 +1,10 @@
+{
+  "num_fog_nodes": 3,
+  "num_devices": 9,
+  "execution_time": 0.0,
+  "execution_cost": 0.0,
+  "network_usage": 0.0,
+  "loop_delay": 0.0,
+  "cpu_delays": {},
+  "energy": {}
+}

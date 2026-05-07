@@ -1,10 +1,12 @@
 /* FogWatch — Panels (dashboard cards) + Header + Sidebar */
 
 /* ─────────────────────────  HEADER  ───────────────────────── */
-function Header({ now, paused, onPause, onReset, onCommandPalette }) {
-  const time = now.toLocaleTimeString('en-GB', { hour12: false });
+function Header({ now, paused, onPause, onReset, onCommandPalette, mode, onModeChange }) {
+  const time   = now.toLocaleTimeString('en-GB', { hour12: false });
+  const isLive = mode !== 'ifogsim';
   return (
     <header className="sticky top-0 z-40 h-14 bg-bg/90 backdrop-blur border-b border-line flex items-center px-5">
+      {/* ── Logo ── */}
       <div className="flex items-center gap-2.5 w-[220px]">
         <HexMark fill/>
         <div className="flex items-baseline gap-2">
@@ -13,45 +15,83 @@ function Header({ now, paused, onPause, onReset, onCommandPalette }) {
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-start pl-3">
-        <div className="inline-flex items-center gap-2 h-7 px-2.5 rounded-[6px] border border-line bg-surface">
-          <LiveDot color={paused ? '#FFB224' : '#00DC82'} />
-          <span className="text-[10px] font-mono tracking-[0.12em] text-text font-medium">
-            {paused ? 'SIMULATION PAUSED' : 'SIMULATION LIVE'}
-          </span>
-          <span className="w-px h-3 bg-line mx-1"/>
-          <span className="text-[10px] font-mono tracking-[0.1em] text-dim">iFogSim · WS:3001</span>
+      {/* ── Centre: LIVE / iFogSim toggle ── */}
+      <div className="flex-1 flex items-center justify-center">
+        <div className="inline-flex items-center bg-[#0A0A0B] border border-line rounded-[8px] p-0.5 gap-0.5">
+          <button
+            onClick={() => onModeChange('live')}
+            className="h-6 px-3 text-[10px] font-mono tracking-[0.12em] rounded-[6px] transition-all duration-150"
+            style={isLive
+              ? { background: '#131316', color: '#00DC82', border: '1px solid #2A2A2E' }
+              : { color: '#4A4A52', border: '1px solid transparent' }}
+          >
+            <span className="mr-1.5" style={{ color: isLive ? '#00DC82' : '#2A2A2E' }}>●</span>
+            LIVE
+          </button>
+          <button
+            onClick={() => onModeChange('ifogsim')}
+            className="h-6 px-3 text-[10px] font-mono tracking-[0.12em] rounded-[6px] transition-all duration-150"
+            style={!isLive
+              ? { background: '#131316', color: '#FFB224', border: '1px solid #2A2A2E' }
+              : { color: '#4A4A52', border: '1px solid transparent' }}
+          >
+            <span className="mr-1.5" style={{ color: !isLive ? '#FFB224' : '#2A2A2E' }}>◈</span>
+            iFogSim
+          </button>
         </div>
+
+        {/* Context badge */}
+        {isLive && (
+          <div className="ml-3 inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] border border-line bg-surface">
+            <LiveDot size={5} color={paused ? '#FFB224' : '#00DC82'} />
+            <span className="text-[10px] font-mono tracking-[0.1em] text-dim">
+              {paused ? 'PAUSED' : 'MONITORING'}
+            </span>
+          </div>
+        )}
+        {!isLive && (
+          <div className="ml-3 inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] border border-line bg-surface">
+            <span className="text-[10px] font-mono" style={{ color: '#FFB224' }}>◈</span>
+            <span className="text-[10px] font-mono tracking-[0.1em] text-dim">SIMULATION RESULTS</span>
+          </div>
+        )}
       </div>
 
+      {/* ── Right: actions (search + clock + pause/reset in live mode only) ── */}
       <div className="flex items-center gap-2">
-        <button
-          onClick={onCommandPalette}
-          className="h-8 px-2.5 inline-flex items-center gap-2 text-[11px] font-medium rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
-          style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
-          title="Command palette"
-        >
-          {I.search}
-          <span className="text-muted">Search</span>
-          <span className="ml-2 px-1 py-px text-[9px] font-mono tnum text-muted bg-[#0E0E11] border border-line rounded-[3px]">⌘K</span>
-        </button>
+        {isLive && (
+          <button
+            onClick={onCommandPalette}
+            className="h-8 px-2.5 inline-flex items-center gap-2 text-[11px] font-medium rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
+            style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+            title="Command palette"
+          >
+            {I.search}
+            <span className="text-muted">Search</span>
+            <span className="ml-2 px-1 py-px text-[9px] font-mono tnum text-muted bg-[#0E0E11] border border-line rounded-[3px]">⌘K</span>
+          </button>
+        )}
         <div className="text-[12px] font-mono tnum text-dim px-3 py-1.5 border border-line rounded-[6px] bg-surface">
           {time}
         </div>
-        <button
-          onClick={onPause}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
-          title={paused ? 'Resume (Space)' : 'Pause (Space)'}
-        >
-          {paused ? I.play : I.pause}
-        </button>
-        <button
-          onClick={onReset}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
-          title="Reset (R)"
-        >
-          {I.reset}
-        </button>
+        {isLive && (
+          <>
+            <button
+              onClick={onPause}
+              className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
+              title={paused ? 'Resume (Space)' : 'Pause (Space)'}
+            >
+              {paused ? I.play : I.pause}
+            </button>
+            <button
+              onClick={onReset}
+              className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
+              title="Reset (R)"
+            >
+              {I.reset}
+            </button>
+          </>
+        )}
       </div>
     </header>
   );

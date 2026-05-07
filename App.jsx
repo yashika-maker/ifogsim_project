@@ -8,6 +8,7 @@
 
 function App() {
   /* ─── UI state ─── */
+  const [mode, setMode] = useState('live'); // 'live' | 'ifogsim'
   const [showIntro, setShowIntro] = useState(true);
   const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -305,29 +306,49 @@ function App() {
           onPause={() => setPaused((p) => !p)}
           onReset={handleReset}
           onCommandPalette={() => setPaletteOpen(true)}
+          mode={mode} onModeChange={setMode}
         />
         <div className="flex" style={{ minHeight: 'calc(100vh - 56px)' }}>
-          <Sidebar
-            activeView={activeView}
-            onView={setActiveView}
-            nodeCpu={nodeCpu}
-            alertCount={alerts.length}
-            onOpenNode={() => setOpenPortal('topology')}
-            simCounts={simCounts}
-            rawDevices={rawDevices}
-          />
-          <Main
-            activeView={activeView}
-            kpis={kpis} deviceState={deviceState} nodeCpu={nodeCpu}
-            bandwidth={bandwidth} latencySeries={latencySeries} tasksSeries={tasksSeries}
-            alerts={alerts} logs={logs}
-            onOpenPortal={setOpenPortal}
-            onExport={handleExport} onReset={handleReset}
-            onRefresh={() => setFetchKey((k) => k + 1)}
-            isLive={isLive}
-            simCounts={simCounts}
-            rawDevices={rawDevices}
-          />
+          {mode === 'live' ? (
+            <>
+              <Sidebar
+                activeView={activeView}
+                onView={setActiveView}
+                nodeCpu={nodeCpu}
+                alertCount={alerts.length}
+                onOpenNode={() => setOpenPortal('topology')}
+                simCounts={simCounts}
+                rawDevices={rawDevices}
+              />
+              <Main
+                activeView={activeView}
+                kpis={kpis} deviceState={deviceState} nodeCpu={nodeCpu}
+                bandwidth={bandwidth} latencySeries={latencySeries} tasksSeries={tasksSeries}
+                alerts={alerts} logs={logs}
+                onOpenPortal={setOpenPortal}
+                onExport={handleExport} onReset={handleReset}
+                onRefresh={() => setFetchKey((k) => k + 1)}
+                isLive={isLive}
+                simCounts={simCounts}
+                rawDevices={rawDevices}
+              />
+            </>
+          ) : (
+            /* ── iFogSim mode placeholder — full implementation added separately ── */
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+              <div className="text-[40px] font-mono" style={{ color: '#FFB224' }}>◈</div>
+              <div className="text-[22px] font-extrabold tracking-tight">iFogSim Results</div>
+              <div className="text-[13px] font-mono text-muted max-w-sm">
+                Run a simulation and load results.json to view the dashboard.
+              </div>
+              <button
+                onClick={() => setMode('live')}
+                className="mt-2 h-8 px-4 text-[12px] font-semibold rounded-[6px] border border-line bg-surface text-dim hover:text-text transition-colors"
+              >
+                ← Back to Live Monitor
+              </button>
+            </div>
+          )}
         </div>
 
         {paused && (
@@ -347,13 +368,13 @@ function App() {
       {/* ── Portals ── */}
       <AnimatePresence>
         {openPortal === 'latency' &&
-          <LatencyPortal key="latency" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <LatencyPortal key="latency" data={latencySeries} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology' &&
           <TopologyPortal key="topology" nodeCpu={nodeCpu} deviceState={deviceState} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'cpu' &&
-          <CpuPortal key="cpu" nodeCpu={nodeCpu} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <CpuPortal key="cpu" nodeCpu={nodeCpu} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'tasks' &&
-          <TasksPortal key="tasks" onClose={() => setOpenPortal(null)}/>}
+          <TasksPortal key="tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts' &&
           <AlertsPortal key="alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' &&
@@ -363,7 +384,7 @@ function App() {
         {openPortal === 'devices' &&
           <DevicesPortal key="devices" onClose={() => setOpenPortal(null)}/>}
         {openPortal && openPortal.startsWith('kpi-') &&
-          <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} onClose={() => setOpenPortal(null)}/>}
       </AnimatePresence>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions}/>

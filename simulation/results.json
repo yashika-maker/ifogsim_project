@@ -1,7 +1,7 @@
 {
   "local_ip": "192.168.1.7",
   "network": "192.168.1.0/24",
-  "num_devices": 5,
+  "num_devices": 3,
   "num_fog_nodes": 1,
   "default_gateway": "192.168.1.1",
   "devices": [
@@ -10,34 +10,16 @@
       "hostname": "",
       "mac": "B4:86:18:60:A0:52",
       "vendor": "GX India Pvt",
-      "latency": 9.7,
+      "latency": 7.5,
       "status": "active",
       "is_gateway": true
     },
     {
-      "ip": "192.168.1.2",
+      "ip": "192.168.1.9",
       "hostname": "",
-      "mac": "82:F6:8E:FA:BF:6E",
+      "mac": "4A:4F:12:FF:04:FB",
       "vendor": "Unknown Device",
-      "latency": 75.0,
-      "status": "active",
-      "is_gateway": false
-    },
-    {
-      "ip": "192.168.1.5",
-      "hostname": "",
-      "mac": "10:68:38:F0:1B:A5",
-      "vendor": "AzureWave Technology",
-      "latency": 46.0,
-      "status": "active",
-      "is_gateway": false
-    },
-    {
-      "ip": "192.168.1.6",
-      "hostname": "",
-      "mac": "32:81:F6:84:F3:43",
-      "vendor": "Mobile Phone",
-      "latency": 56.0,
+      "latency": 76.0,
       "status": "active",
       "is_gateway": false
     },
@@ -51,18 +33,18 @@
       "is_gateway": false
     }
   ],
-  "cpu_usage": 20.5,
+  "cpu_usage": 25.4,
   "bandwidth": {
-    "sent_kbps": 1.0,
-    "recv_kbps": 4.0
+    "sent_kbps": 0.0,
+    "recv_kbps": 0.0
   },
-  "execution_time": 50,
-  "network_usage": 5.0,
-  "loop_delay": 37.339999999999996,
+  "execution_time": 30,
+  "network_usage": 0.0,
+  "loop_delay": 27.833333333333332,
   "energy": {
-    "local": 2050.0
+    "local": 2540.0
   },
   "cpu_delays": {
-    "system": 20.5
+    "system": 25.4
   }
 }
