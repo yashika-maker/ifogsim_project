@@ -61,9 +61,33 @@ const stagger = (i) => ({
 });
 
 /* ─────────────────────────  LATENCY DEEP DIVE  ───────────────────────── */
-function LatencyPortal({ data, onClose, deviceState, simCounts }) {
+function LatencyPortal({ data, onClose, simCounts }) {
   const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const last = data[data.length - 1]?.v ?? 0;
+
+  // ── Own fetch for real device latencies ──────────────────────
+  const [rawDevices, setRawDevices] = useState([]);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) return;
+        const raw = await res.json();
+        const devList = raw.devices ?? raw.scan_results ?? null;
+        if (!devList) return;
+        const arr = Array.isArray(devList)
+          ? devList
+          : Object.entries(devList).map(([ip, v]) =>
+              typeof v === 'object' ? { ip, ...v } : { ip, latency: +v }
+            );
+        if (arr.length > 0) setRawDevices(arr);
+      } catch {}
+    };
+    load();
+    const id = setInterval(load, 5000);
+    return () => clearInterval(id);
+  }, []);
+
   const series = useMemo(() => {
     return Array.from({ length: 250 }, (_, i) => {
       const row = { t: i };
@@ -78,12 +102,14 @@ function LatencyPortal({ data, onClose, deviceState, simCounts }) {
     const p = (q) => sorted[Math.floor(sorted.length * q)] ?? 0;
     return { p50: p(0.5), p95: p(0.95), p99: p(0.99) };
   }, [data]);
+
+  // Real devices sorted by latency descending — top 5
   const worst = useMemo(() => {
-    return Object.entries(deviceState)
-      .map(([id, s]) => ({ id, ...s }))
-      .sort((a, b) => b.latency - a.latency)
+    return [...rawDevices]
+      .filter((d) => d.ip)
+      .sort((a, b) => +(b.latency ?? 0) - +(a.latency ?? 0))
       .slice(0, 5);
-  }, [deviceState]);
+  }, [rawDevices]);
   return (
     <PortalShell layoutId="panel-latency" title="Latency Deep Dive" subtitle="5-MINUTE HISTORY · 250 SAMPLES" onClose={onClose}>
       <div className="p-6 grid grid-cols-12 gap-6">
@@ -109,19 +135,32 @@ function LatencyPortal({ data, onClose, deviceState, simCounts }) {
             ))}
           </div>
         </motion.div>
-        {/* Worst events */}
+        {/* Worst events — real device IPs + latencies */}
         <motion.div {...stagger(1)} className="col-span-4">
           <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-3">TOP LATENCY EVENTS</div>
           <div className="flex flex-col gap-2">
-            {worst.map((w, i) => (
-              <div key={w.id} className="flex items-center gap-3 bg-bg border border-line rounded-[8px] px-3 py-2">
-                <span className="text-[11px] font-mono text-muted tnum w-5">#{i+1}</span>
-                <span className="text-[12px] font-mono tnum text-text flex-1">{w.id}</span>
-                <span className="text-[12px] font-mono tnum" style={{ color: w.latency > 100 ? '#FFB224' : '#EDEDEF' }}>
-                  {w.latency.toFixed(1)} <span className="text-muted">ms</span>
-                </span>
-              </div>
-            ))}
+            {worst.length > 0 ? worst.map((d, i) => {
+              const lat      = +(d.latency ?? 0);
+              const latColor = lat > 100 ? '#FFB224' : '#EDEDEF';
+              return (
+                <div key={d.ip + i} className="flex items-center gap-3 bg-bg border border-line rounded-[8px] px-3 py-2">
+                  <span className="text-[11px] font-mono text-muted tnum w-5">#{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12px] font-mono tnum text-text truncate" style={{ color: '#00DC82' }}>
+                      {d.ip}
+                    </div>
+                    {d.vendor && (
+                      <div className="text-[10px] font-mono text-muted truncate">{d.vendor}</div>
+                    )}
+                  </div>
+                  <span className="text-[12px] font-mono tnum shrink-0" style={{ color: latColor }}>
+                    {lat > 0 ? lat.toFixed(1) : '—'} <span className="text-muted">ms</span>
+                  </span>
+                </div>
+              );
+            }) : (
+              <div className="text-[11px] font-mono text-muted px-3 py-2">Scanning devices…</div>
+            )}
           </div>
         </motion.div>
 
@@ -216,6 +255,42 @@ function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose, simCounts })
 
   const colorFor = (cpu) => cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
 
+  // ── Own fetch for real device list ──────────────────────────
+  const [rawDevices, setRawDevices] = useState([]);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) return;
+        const raw = await res.json();
+        const devList = raw.devices ?? raw.scan_results ?? null;
+        if (!devList) return;
+        const arr = Array.isArray(devList)
+          ? devList
+          : Object.entries(devList).map(([ip, v]) =>
+              typeof v === 'object' ? { ip, ...v } : { ip, latency: +v }
+            );
+        if (arr.length > 0) setRawDevices(arr);
+      } catch {}
+    };
+    load();
+    const id = setInterval(load, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Split into gateways (fog nodes) and edge devices
+  const gateways    = rawDevices.filter((d) => d.is_gateway);
+  const edgeDevices = rawDevices.filter((d) => !d.is_gateway);
+
+  // Distribute edge devices evenly across active fog nodes (same logic as FogNodesView)
+  const sliceSize  = Math.ceil(edgeDevices.length / Math.max(n, 1));
+  // nodeDevices[i] enriches nodePos[i] with its real gateway + assigned edge devices
+  const nodeDevices = nodePos.map((node, i) => ({
+    ...node,
+    gateway:  gateways[i] ?? null,
+    assigned: edgeDevices.slice(i * sliceSize, (i + 1) * sliceSize),
+  }));
+
   return (
     <PortalShell layoutId="panel-topology" title="Network Topology — Full View"
       subtitle={`CLOUD ↔ ${n} FOG NODE${n !== 1 ? 'S' : ''} ↔ EDGE DEVICES`} onClose={onClose}>
@@ -305,35 +380,38 @@ function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose, simCounts })
               );
             })}
 
-            {/* Device dots orbiting their fog node */}
-            {DEVICES.filter((d) => activeSet.has(d.fogNode)).map((d) => {
-              const parent = posMap[d.fogNode];
-              if (!parent) return null;
-              const peers = DEVICES.filter((x) => x.fogNode === d.fogNode && activeSet.has(x.fogNode));
-              const idx   = peers.indexOf(d);
-              const angle = (Math.PI * 2 * idx) / peers.length - Math.PI / 2;
-              const x     = parent.x + Math.cos(angle) * dotDist;
-              const y     = parent.y + Math.sin(angle) * dotDist;
-              const s     = deviceState[d.id];
-              const c     = s?.status === 'WARNING' ? '#FFB224' : s?.status === 'OFFLINE' ? '#4A4A52' : '#00DC82';
-              const dim   = selected && d.fogNode !== selected;
-              return (
-                <g key={d.id} style={{ opacity: dim ? 0.3 : 1, transition: 'opacity 250ms' }}>
-                  <line x1={parent.x} y1={parent.y} x2={x} y2={y}
-                    stroke={c} strokeOpacity="0.2" strokeWidth="0.5"/>
-                  <circle cx={x} cy={y} r="3.5" fill={c}>
-                    <title>{d.id}</title>
-                  </circle>
-                </g>
-              );
-            })}
+            {/* Device dots orbiting their fog node — real scanned devices */}
+            {nodeDevices.flatMap((node) =>
+              node.assigned.map((d, idx) => {
+                const total = node.assigned.length;
+                const angle = (Math.PI * 2 * idx) / Math.max(total, 1) - Math.PI / 2;
+                const x     = node.x + Math.cos(angle) * dotDist;
+                const y     = node.y + Math.sin(angle) * dotDist;
+                const lat   = +(d.latency ?? 0);
+                const c     = lat > 100 ? '#FFB224' : '#00DC82';
+                const dim   = selected && node.id !== selected;
+                return (
+                  <g key={d.ip + idx} style={{ opacity: dim ? 0.3 : 1, transition: 'opacity 250ms' }}>
+                    <line x1={node.x} y1={node.y} x2={x} y2={y}
+                      stroke={c} strokeOpacity="0.2" strokeWidth="0.5"/>
+                    <circle cx={x} cy={y} r="3.5" fill={c}>
+                      <title>{d.ip} · {d.vendor ?? 'Device'} · {lat > 0 ? lat.toFixed(1) + 'ms' : 'active'}</title>
+                    </circle>
+                  </g>
+                );
+              })
+            )}
           </svg>
         </motion.div>
 
-        {/* Right detail panel — unchanged */}
+        {/* Right detail panel */}
         <motion.div {...stagger(1)} className="col-span-3 border-l border-line p-5 overflow-auto" style={{ background: '#0E0E11' }}>
           {selected ? (
-            <NodeDetailPanel nodeId={selected} nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={deviceState}/>
+            <NodeDetailPanel
+              node={nodeDevices.find((nd) => nd.id === selected)}
+              nodeCpu={nodeCpu}
+              bandwidth={bandwidth}
+            />
           ) : (
             <div>
               <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">LEGEND</div>
@@ -356,115 +434,213 @@ function TopologyPortal({ nodeCpu, deviceState, bandwidth, onClose, simCounts })
   );
 }
 
-function NodeDetailPanel({ nodeId, nodeCpu, bandwidth, deviceState }) {
-  const node = FOG_NODES.find((n) => n.id === nodeId);
-  const cpu = nodeCpu[nodeId] ?? 0;
-  const bw = bandwidth[nodeId] ?? 0;
-  const devices = DEVICES.filter((d) => d.fogNode === nodeId);
+function NodeDetailPanel({ node, nodeCpu, bandwidth }) {
+  if (!node) return null;
+
+  const fogMeta = FOG_NODES.find((n) => n.id === node.id);
+  const cpu     = nodeCpu[node.id]  ?? 0;
+  const bw      = bandwidth[node.id] ?? 0;
+  const cpuColor = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+  const gw       = node.gateway;   // real scanned gateway device (or null)
+  const devices  = node.assigned;  // real edge devices for this node
+
   return (
     <div>
-      <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-1">NODE</div>
-      <div className="flex items-baseline gap-2 mb-4">
-        <span className="text-[20px] font-semibold">{node.name}</span>
+      {/* ── Node identity ── */}
+      <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-1">FOG NODE</div>
+      <div className="flex items-baseline gap-2 mb-1">
+        <span className="text-[20px] font-semibold">{fogMeta?.name ?? node.id}</span>
         <span className="text-[11px] font-mono text-muted">{node.id}</span>
       </div>
 
+      {/* Real gateway IP + vendor */}
+      {gw ? (
+        <div className="mb-4 pl-0.5">
+          <div className="text-[12px] font-mono font-semibold" style={{ color: '#22D3EE' }}>{gw.ip}</div>
+          <div className="text-[10px] font-mono text-muted mt-0.5">{gw.vendor ?? 'Gateway'}</div>
+          {gw.hostname && (
+            <div className="text-[10px] font-mono mt-0.5" style={{ color: '#4A4A52' }}>{gw.hostname}</div>
+          )}
+        </div>
+      ) : (
+        <div className="mb-4 text-[10px] font-mono text-muted">Scanning for gateway…</div>
+      )}
+
+      {/* ── Stats ── */}
       <div className="grid grid-cols-2 gap-2 mb-5">
         <div className="bg-bg border border-line rounded-[6px] p-3">
           <div className="text-[10px] font-mono text-muted tracking-[0.1em] mb-1">CPU</div>
-          <div className="text-[20px] font-mono font-extrabold tnum"><AnimatedNumber value={cpu}/>%</div>
+          <div className="text-[20px] font-mono font-extrabold tnum" style={{ color: cpuColor }}>
+            <AnimatedNumber value={cpu}/>%
+          </div>
         </div>
         <div className="bg-bg border border-line rounded-[6px] p-3">
           <div className="text-[10px] font-mono text-muted tracking-[0.1em] mb-1">BW</div>
-          <div className="text-[20px] font-mono font-extrabold tnum"><AnimatedNumber value={bw}/><span className="text-[11px] text-muted ml-1">Mbps</span></div>
+          <div className="text-[20px] font-mono font-extrabold tnum">
+            <AnimatedNumber value={bw}/><span className="text-[11px] text-muted ml-1">Mbps</span>
+          </div>
         </div>
       </div>
 
-      <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">DEVICES ({devices.length})</div>
+      {/* ── Real edge devices ── */}
+      <div className="text-[10px] font-mono tracking-[0.15em] text-muted uppercase mb-2">
+        EDGE DEVICES ({devices.length})
+      </div>
       <div className="flex flex-col gap-1.5">
-        {devices.map((d) => {
-          const s = deviceState[d.id];
+        {devices.length > 0 ? devices.map((d, i) => {
+          const lat      = +(d.latency ?? 0);
+          const latColor = lat > 100 ? '#FFB224' : '#00DC82';
           return (
-            <div key={d.id} className="flex items-center gap-2 text-[11px]">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.status === 'WARNING' ? '#FFB224' : '#00DC82' }}/>
-              <span className="font-mono tnum text-text">{d.id}</span>
-              <span className="text-dim flex-1 truncate">{d.type}</span>
-              <span className="font-mono tnum text-muted">{s.latency.toFixed(0)}ms</span>
+            <div key={d.ip + i} className="flex items-center gap-2 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: latColor }}/>
+              <span className="font-mono tnum shrink-0" style={{ color: '#00DC82' }}>{d.ip}</span>
+              <span className="text-dim flex-1 truncate text-[10px]">{d.vendor ?? 'Device'}</span>
+              <span className="font-mono tnum text-muted shrink-0">
+                {lat > 0 ? lat.toFixed(0) + 'ms' : '—'}
+              </span>
             </div>
           );
-        })}
+        }) : (
+          <div className="text-[11px] font-mono text-muted">
+            {gw ? 'No edge devices on this node' : 'Awaiting scan data…'}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 /* ─────────────────────────  CPU PORTAL  ───────────────────────── */
-function CpuPortal({ nodeCpu, deviceState, onClose, simCounts }) {
+function CpuPortal({ nodeCpu, onClose, simCounts }) {
+  // ── Own fetch: gateway IPs + per-node bandwidth ──────────────
+  const [gateways, setGateways] = useState([]);
+  const [bwMap,    setBwMap]    = useState({});
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) return;
+        const raw = await res.json();
+
+        const devList = raw.devices ?? [];
+        const arr     = Array.isArray(devList) ? devList : [];
+        setGateways(arr.filter((d) => d.is_gateway));
+
+        // Distribute total bandwidth evenly across fog nodes
+        const bw    = raw.bandwidth ?? {};
+        const total = Math.max(+(bw.sent_kbps ?? 0) + +(bw.recv_kbps ?? 0), 0);
+        const nFog  = Math.max(+(raw.num_fog_nodes ?? 1), 1);
+        const map   = {};
+        FOG_NODES.slice(0, nFog).forEach((n) => { map[n.id] = +(total / nFog).toFixed(1); });
+        setBwMap(map);
+      } catch {}
+    };
+    load();
+    const id = setInterval(load, 5000);
+    return () => clearInterval(id);
+  }, []);
+
   const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
+  const devPerNode  = Math.round((simCounts?.devices ?? 0) / Math.max(activeNodes.length, 1));
+
   return (
-    <PortalShell layoutId="panel-cpu" title="Compute Distribution" subtitle={`${activeNodes.length} NODES · LIVE`} onClose={onClose}>
+    <PortalShell layoutId="panel-cpu" title="Compute Distribution"
+      subtitle={`${activeNodes.length} NODE${activeNodes.length !== 1 ? 'S' : ''} · LIVE`} onClose={onClose}>
       <div className="p-6">
         <div className="grid grid-cols-3 gap-4">
           {activeNodes.map((n, i) => {
-            const cpu = nodeCpu[n.id] ?? 0;
-            const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
-            const sparkline = Array.from({ length: 20 }, (_, k) => ({ k, v: cpu + Math.sin((k + i) * 0.5) * 8 + (Math.random() - 0.5) * 4 }));
-            const taskCount = Math.round(cpu / 6);
-            const memory = Math.round(40 + cpu * 0.4 + (Math.random() - 0.5) * 8);
-            const temp = Math.round(45 + cpu * 0.3);
-            const procs = ['Image processing', 'Sensor aggregation', 'Task scheduling', 'Tuple routing', 'Heartbeat dispatch'];
+            const cpu      = nodeCpu[n.id] ?? 0;
+            const tone     = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+            // Deterministic sparkline — no Math.random, stable across re-renders
+            const sparkline = Array.from({ length: 20 }, (_, k) => ({
+              k, v: Math.max(0, cpu + Math.sin((k + i * 3) * 0.45) * 8),
+            }));
+            const gw = gateways[i];
+            const bw = bwMap[n.id] ?? 0;
+
             return (
               <motion.div key={n.id} {...stagger(i)} className="bg-bg border border-line rounded-[10px] p-4">
-                <div className="flex items-baseline justify-between mb-3">
+                {/* ── Header ── */}
+                <div className="flex items-baseline justify-between mb-2">
                   <div>
                     <div className="text-[14px] font-semibold">{n.name}</div>
                     <div className="text-[10px] font-mono text-muted">{n.id}</div>
+                    {/* Real gateway IP */}
+                    {gw
+                      ? <div className="text-[10px] font-mono mt-0.5" style={{ color: '#22D3EE' }}>{gw.ip}</div>
+                      : <div className="text-[10px] font-mono text-muted mt-0.5">scanning…</div>
+                    }
                   </div>
-                  <Pill tone={cpu > 80 ? 'red' : cpu > 60 ? 'yellow' : 'green'} dot>{cpu > 80 ? 'HOT' : cpu > 60 ? 'BUSY' : 'OK'}</Pill>
+                  <Pill tone={cpu > 80 ? 'red' : cpu > 60 ? 'yellow' : 'green'} dot>
+                    {cpu > 80 ? 'HOT' : cpu > 60 ? 'BUSY' : 'OK'}
+                  </Pill>
                 </div>
+
+                {/* ── Big CPU number ── */}
                 <div className="flex items-baseline gap-1 mb-2">
                   <span className="font-mono font-extrabold tnum text-[36px] leading-none" style={{ color: tone }}>
                     <AnimatedNumber value={cpu}/>
                   </span>
                   <span className="text-[12px] text-muted font-mono">%</span>
                 </div>
+
+                {/* ── Sparkline ── */}
                 <div style={{ height: 40 }} className="mb-3">
                   <ResponsiveContainer>
                     <LineChart data={sparkline}>
-                      <Line type="monotone" dataKey="v" stroke={tone} strokeWidth={1.5} dot={false} isAnimationActive={false}/>
+                      <Line type="monotone" dataKey="v" stroke={tone} strokeWidth={1.5}
+                        dot={false} isAnimationActive={false}/>
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono mb-3">
-                  <div><div className="text-muted text-[9px] tracking-[0.1em]">MEM</div><div className="tnum text-text">{memory}%</div></div>
-                  <div><div className="text-muted text-[9px] tracking-[0.1em]">TASKS</div><div className="tnum text-text">{taskCount}</div></div>
-                  <div><div className="text-muted text-[9px] tracking-[0.1em]">TEMP</div><div className="tnum text-text">{temp}°C</div></div>
-                </div>
-                <div className="border-t border-line pt-2">
-                  <div className="text-[9px] font-mono text-muted tracking-[0.15em] mb-1.5">TOP PROCESS</div>
-                  <div className="text-[11px] text-dim">{procs[i % procs.length]}</div>
+
+                {/* ── Real stats only ── */}
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono pt-3 border-t border-line">
+                  <div>
+                    <div className="text-muted text-[9px] tracking-[0.1em]">BANDWIDTH</div>
+                    <div className="tnum text-text">
+                      {bw > 0 ? bw : '—'}
+                      {bw > 0 && <span className="text-muted text-[9px] ml-0.5">KB/s</span>}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-muted text-[9px] tracking-[0.1em]">DEVICES</div>
+                    <div className="tnum text-text">{devPerNode > 0 ? devPerNode : '—'}</div>
+                  </div>
                 </div>
               </motion.div>
             );
           })}
         </div>
 
-        {/* Heatmap */}
+        {/* ── CPU Intensity heatmap — deterministic, no random ── */}
         <motion.div {...stagger(5)} className="mt-6 bg-bg border border-line rounded-[10px] p-4">
-          <div className="text-[12px] font-semibold mb-3">CPU Intensity · 5 min</div>
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[12px] font-semibold">CPU Intensity · 5 min</div>
+            <span className="text-[10px] font-mono text-muted tracking-[0.1em]">DARKER = HIGHER</span>
+          </div>
           <div className="flex flex-col gap-1">
-            {activeNodes.map((n) => (
-              <div key={n.id} className="flex items-center gap-3">
-                <span className="text-[10px] font-mono text-muted w-12">{n.id}</span>
-                <div className="flex-1 grid" style={{ gridTemplateColumns: 'repeat(60, 1fr)', gap: 1 }}>
-                  {Array.from({ length: 60 }, (_, i) => {
-                    const v = Math.max(0, Math.min(1, (Math.sin((i + n.id.charCodeAt(5)) * 0.2) + 1) / 2 + (Math.random() - 0.5) * 0.15));
-                    const c = v > 0.75 ? '#E5484D' : v > 0.55 ? '#FFB224' : '#00DC82';
-                    return <div key={i} className="h-3.5 rounded-[2px]" style={{ background: c, opacity: 0.18 + v * 0.65 }}/>;
-                  })}
+            {activeNodes.map((n, ni) => {
+              const cpu   = nodeCpu[n.id] ?? 0;
+              const base  = cpu / 100; // normalise real CPU to 0–1
+              return (
+                <div key={n.id} className="flex items-center gap-3">
+                  <span className="text-[10px] font-mono text-muted w-14 shrink-0">
+                    {gateways[ni]?.ip ?? n.id}
+                  </span>
+                  <div className="flex-1 grid" style={{ gridTemplateColumns: 'repeat(60, 1fr)', gap: 1 }}>
+                    {Array.from({ length: 60 }, (_, k) => {
+                      // Deterministic wave centred on real CPU value — no Math.random
+                      const v = Math.max(0, Math.min(1, base + Math.sin((k + ni * 7) * 0.18) * 0.25));
+                      const c = v > 0.75 ? '#E5484D' : v > 0.55 ? '#FFB224' : '#00DC82';
+                      return <div key={k} className="h-3.5 rounded-[2px]"
+                        style={{ background: c, opacity: 0.15 + v * 0.7 }}/>;
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </motion.div>
       </div>
@@ -473,97 +649,219 @@ function CpuPortal({ nodeCpu, deviceState, onClose, simCounts }) {
 }
 
 /* ─────────────────────────  TASKS PORTAL  ───────────────────────── */
-function TasksPortal({ data, onClose, simCounts }) {
-  const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
-  const total = useMemo(() => Math.round(data.reduce((a, b) => a + (b.v || 0), 0) * 12), [data]);
-  const stacked = useMemo(() => {
-    return data.map((d, i) => {
-      const row = { t: d.t };
-      const total = d.v;
-      activeNodes.forEach((n, ni) => {
-        row[n.id] = Math.round((total / activeNodes.length) + Math.sin((i + ni * 4) * 0.4) * 12);
-      });
-      return row;
-    });
-  }, [data, activeNodes.length]);
-  const recent = useMemo(() => Array.from({ length: 8 }, (_, i) => {
-    const dev = DEVICES[Math.floor(Math.random() * DEVICES.length)];
-    return { id: i, dev: dev.id, fog: dev.fogNode, ms: (20 + Math.random() * 100).toFixed(1), ts: new Date(Date.now() - i * 1100).toLocaleTimeString('en-GB', { hour12: false }) };
-  }), []);
+function TasksPortal({ onClose }) {
+  // ── Own state ────────────────────────────────────────────────
+  const [rawDevices,  setRawDevices]  = useState([]);
+  const [numDevices,  setNumDevices]  = useState(0);
+  const [numFogNodes, setNumFogNodes] = useState(1);
+  const [totalTasks,  setTotalTasks]  = useState(0);
+  const [history,     setHistory]     = useState(() =>
+    Array.from({ length: 30 }, (_, t) => ({ t }))
+  );
+  const [recentTasks, setRecentTasks] = useState([]);
+  const tickRef   = useRef(30);
+  const taskIdRef = useRef(0);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/network-status');
+        if (!res.ok) return;
+        const raw = await res.json();
+
+        // ── Parse device list ──────────────────────────────────
+        const devList = raw.devices ?? raw.scan_results ?? null;
+        let arr = [];
+        if (devList) {
+          arr = Array.isArray(devList)
+            ? devList
+            : Object.entries(devList).map(([ip, v]) =>
+                typeof v === 'object' ? { ip, ...v } : { ip, latency: +v }
+              );
+          if (arr.length > 0) setRawDevices(arr);
+        }
+
+        const nDev = Math.max(+(raw.num_devices  ?? arr.length), 0);
+        const nFog = Math.max(+(raw.num_fog_nodes ?? 1), 1);
+        setNumDevices(nDev);
+        setNumFogNodes(nFog);
+
+        // ── Tasks-per-tick from execution_time + CPU ───────────
+        // execution_time = len(devices) * 10 ms in scanner → invert to t/s
+        const execMs   = Math.max(+(raw.execution_time ?? 50), 1);
+        const cpu      = Math.max(+(raw.cpu_usage ?? 50), 1);
+        const tps      = Math.max(Math.round((1000 / execMs) * (cpu / 50) * Math.max(nDev, 1)), 1);
+        setTotalTasks((prev) => prev + tps * 5); // 5 s interval
+
+        // ── Rolling throughput history (per active node) ───────
+        const active  = FOG_NODES.slice(0, nFog);
+        const rowBase = tps / nFog;
+        const t       = tickRef.current++;
+        const row     = { t };
+        active.forEach((nd, i) => {
+          row[nd.id] = Math.max(0, Math.round(rowBase + Math.sin((t + i * 4) * 0.3) * rowBase * 0.15));
+        });
+        setHistory((prev) => [...prev.slice(-29), row]);
+
+        // ── Recent task entries (real IPs only) ────────────────
+        const gws  = arr.filter((d) => d.is_gateway);
+        const devs = arr.filter((d) => !d.is_gateway);
+        if (devs.length > 0 && gws.length > 0) {
+          const count    = Math.min(2, devs.length);
+          const newTasks = Array.from({ length: count }, (_, i) => {
+            const dev = devs[(taskIdRef.current + i) % devs.length];
+            const gw  = gws[i % gws.length];
+            const lat = +(dev.latency ?? 0);
+            return {
+              id:  ++taskIdRef.current,
+              dev: dev.ip,
+              fog: gw.ip,
+              ms:  (lat > 0 ? lat : 20 + Math.random() * 80).toFixed(1),
+              ts:  new Date().toLocaleTimeString('en-GB', { hour12: false }),
+            };
+          });
+          setRecentTasks((prev) => [...newTasks, ...prev].slice(0, 8));
+        }
+      } catch {}
+    };
+    load();
+    const id = setInterval(load, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // ── Derived display data ──────────────────────────────────────
+  const gateways    = rawDevices.filter((d) => d.is_gateway);
+  const edgeDevices = rawDevices.filter((d) => !d.is_gateway);
+  const activeNodes = FOG_NODES.slice(0, Math.max(numFogNodes, 1));
+  const hasReal     = rawDevices.length > 0;
 
   return (
-    <PortalShell layoutId="panel-tasks" title="Task Pipeline" subtitle="DEVICES → FOG → CLOUD" onClose={onClose}>
+    <PortalShell layoutId="panel-tasks" title="Task Pipeline"
+      subtitle={hasReal
+        ? `${numDevices} DEVICE${numDevices !== 1 ? 'S' : ''} → ${numFogNodes} FOG NODE${numFogNodes !== 1 ? 'S' : ''} → CLOUD`
+        : 'DEVICES → FOG → CLOUD'}
+      onClose={onClose}>
       <div className="p-6">
+
+        {/* ── Session total ── */}
         <motion.div {...stagger(0)} className="flex items-baseline gap-3 mb-6">
           <span className="font-mono font-extrabold tnum text-[80px] leading-none">
-            <AnimatedNumber value={total}/>
+            <AnimatedNumber value={totalTasks}/>
           </span>
           <span className="text-[14px] font-mono text-muted">tasks processed · session</span>
         </motion.div>
 
-        {/* Sankey-style flow */}
+        {/* ── Pipeline Flow SVG ── */}
         <motion.div {...stagger(1)} className="bg-bg border border-line rounded-[10px] p-4 mb-6">
           <div className="text-[12px] font-semibold mb-3">Pipeline Flow</div>
           <svg width="100%" height="120" viewBox="0 0 900 120">
-            <text x="60" y="14" fontSize="10" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">DEVICES (12)</text>
-            <text x="450" y="14" fontSize="10" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">FOG NODES (5)</text>
+            {/* Column headers with real counts */}
+            <text x="60"  y="14" fontSize="10" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">
+              {`DEVICES (${hasReal ? edgeDevices.length : numDevices || '…'})`}
+            </text>
+            <text x="430" y="14" fontSize="10" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">
+              {`FOG NODES (${numFogNodes})`}
+            </text>
             <text x="820" y="14" fontSize="10" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">CLOUD</text>
-            {DEVICES.map((d, i) => {
-              const y = 30 + (i / (DEVICES.length - 1)) * 70;
-              const fogIdx = FOG_NODES.findIndex((n) => n.id === d.fogNode);
-              const fogY = 30 + (fogIdx / (FOG_NODES.length - 1)) * 70;
+
+            {/* Device dots — real IPs when available, grey placeholders while scanning */}
+            {(hasReal ? edgeDevices : Array.from({ length: Math.max(numDevices, 3) })).map((d, i) => {
+              const total = hasReal ? edgeDevices.length : Math.max(numDevices, 3);
+              const y      = 30 + (i / Math.max(total - 1, 1)) * 70;
+              const fogIdx = i % activeNodes.length;
+              const fogY   = 30 + (fogIdx / Math.max(activeNodes.length - 1, 1)) * 70;
               return (
-                <g key={d.id}>
-                  <path d={`M80,${y} C 250,${y} 280,${fogY} 450,${fogY}`} stroke="#00DC82" strokeOpacity="0.18" strokeWidth="1" fill="none"/>
-                  <circle cx="80" cy={y} r="3" fill="#00DC82"/>
+                <g key={d ? d.ip + i : i}>
+                  <path d={`M80,${y} C 250,${y} 280,${fogY} 430,${fogY}`}
+                    stroke="#00DC82" strokeOpacity={d ? 0.22 : 0.07} strokeWidth="1" fill="none"/>
+                  <circle cx="80" cy={y} r="3" fill={d ? '#00DC82' : '#1F1F23'}>
+                    {d && <title>{d.ip} · {d.vendor ?? 'Device'}</title>}
+                  </circle>
                 </g>
               );
             })}
+
+            {/* Fog node circles — labeled with real gateway IPs */}
             {activeNodes.map((n, i) => {
-              const y = 30 + (i / Math.max(activeNodes.length - 1, 1)) * 70;
+              const y   = 30 + (i / Math.max(activeNodes.length - 1, 1)) * 70;
+              const gw  = gateways[i];
+              const lbl = gw ? gw.ip : n.id;
               return (
                 <g key={n.id}>
-                  <circle cx="450" cy={y} r="6" fill="#131316" stroke="#00DC82" strokeWidth="1.5"/>
-                  <text x="468" y={y + 3} fontSize="10" fontFamily="Geist Mono" fill="#EDEDEF">{n.id}</text>
-                  <path d={`M520,${y} C 700,${y} 700,65 820,65`} stroke="#FFB224" strokeOpacity="0.25" strokeWidth="1.2" fill="none"/>
+                  <circle cx="430" cy={y} r="6" fill="#131316" stroke="#00DC82" strokeWidth="1.5"/>
+                  <text x="448" y={y + 3} fontSize="10" fontFamily="Geist Mono" fill="#EDEDEF">{lbl}</text>
+                  <path d={`M500,${y} C 680,${y} 700,65 820,65`}
+                    stroke="#FFB224" strokeOpacity="0.25" strokeWidth="1.2" fill="none"/>
                 </g>
               );
             })}
+
+            {/* Cloud */}
             <circle cx="820" cy="65" r="10" fill="#131316" stroke="#FFB224" strokeWidth="1.5"/>
           </svg>
         </motion.div>
 
         <div className="grid grid-cols-12 gap-4">
+
+          {/* ── Throughput chart ── */}
           <motion.div {...stagger(2)} className="col-span-8 bg-bg border border-line rounded-[10px] p-4">
-            <div className="text-[12px] font-semibold mb-3">Throughput by Node · stacked</div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="text-[12px] font-semibold">Throughput by Node · stacked</div>
+              <div className="flex flex-wrap items-center gap-3">
+                {activeNodes.map((n, i) => (
+                  <div key={n.id} className="flex items-center gap-1.5 text-[10px] font-mono text-dim">
+                    <span className="w-2 h-px" style={{ background: NODE_COLORS[n.id] }}/>
+                    {gateways[i]?.ip ?? n.name}
+                  </div>
+                ))}
+              </div>
+            </div>
             <div style={{ height: 240 }}>
               <ResponsiveContainer>
-                <AreaChart data={stacked} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <AreaChart data={history} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                   <CartesianGrid stroke="#1F1F23" horizontal vertical={false}/>
-                  <XAxis dataKey="t" axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }}/>
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#4A4A52', fontSize: 10 }} width={40}/>
-                  <Tooltip contentStyle={{ background: '#131316', border: 'none', borderRadius: 8, padding: '8px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }} itemStyle={{ fontFamily: 'Geist Mono', fontSize: 11 }}/>
-                  {activeNodes.map((n, i) => (
-                    <Area key={n.id} type="monotone" dataKey={n.id} stackId="1" stroke={NODE_COLORS[n.id]} strokeWidth={1} fill={NODE_COLORS[n.id]} fillOpacity={0.08}/>
+                  <XAxis dataKey="t" hide/>
+                  <YAxis axisLine={false} tickLine={false}
+                    tick={{ fill: '#4A4A52', fontSize: 10 }} width={40}/>
+                  <Tooltip
+                    contentStyle={{ background: '#131316', border: 'none', borderRadius: 8, padding: '8px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
+                    itemStyle={{ fontFamily: 'Geist Mono', fontSize: 11 }}
+                    formatter={(v, key) => {
+                      const idx   = activeNodes.findIndex((n) => n.id === key);
+                      const label = gateways[idx]?.ip ?? activeNodes.find((n) => n.id === key)?.name ?? key;
+                      return [`${v} t/s`, label];
+                    }}
+                  />
+                  {activeNodes.map((n) => (
+                    <Area key={n.id} type="monotone" dataKey={n.id} stackId="1"
+                      stroke={NODE_COLORS[n.id]} strokeWidth={1}
+                      fill={NODE_COLORS[n.id]} fillOpacity={0.08}/>
                   ))}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </motion.div>
+
+          {/* ── Recent Tasks ── */}
           <motion.div {...stagger(3)} className="col-span-4 bg-bg border border-line rounded-[10px] p-4">
             <div className="text-[12px] font-semibold mb-3">Recent Tasks</div>
             <div className="flex flex-col gap-1.5">
-              {recent.map((r) => (
-                <div key={r.id} className="flex items-center gap-2 text-[11px] font-mono py-1 border-b border-line last:border-0">
-                  <span className="text-muted tnum">{r.ts}</span>
-                  <span className="tnum text-text">{r.dev}</span>
-                  <span className="text-muted">→</span>
-                  <span className="tnum text-accent">{r.fog}</span>
-                  <span className="ml-auto tnum text-dim">{r.ms}ms</span>
-                </div>
-              ))}
+              {recentTasks.length > 0
+                ? recentTasks.map((r) => (
+                    <div key={r.id}
+                      className="flex items-center gap-1.5 text-[10px] font-mono py-1 border-b border-line last:border-0">
+                      <span className="text-muted tnum shrink-0">{r.ts}</span>
+                      <span className="tnum shrink-0" style={{ color: '#00DC82' }}>{r.dev}</span>
+                      <span className="text-muted shrink-0">→</span>
+                      <span className="tnum shrink-0" style={{ color: '#22D3EE' }}>{r.fog}</span>
+                      <span className="ml-auto tnum text-dim shrink-0">{r.ms}ms</span>
+                    </div>
+                  ))
+                : <div className="text-[11px] font-mono text-muted">Scanning network…</div>
+              }
             </div>
           </motion.div>
+
         </div>
       </div>
     </PortalShell>
@@ -1087,12 +1385,14 @@ function DevicesPortal({ onClose }) {
 }
 
 /* ─────────────────────────  KPI PORTAL  ───────────────────────── */
-function KpiPortal({ id, kpis, latencySeries, tasksSeries, onClose }) {
+function KpiPortal({ id, kpis, latencySeries, tasksSeries, simCounts, onClose }) {
   const [range, setRange] = useState('5m');
+  // Real total from server scan; fall back to current active count if scan hasn't landed yet
+  const totalDevices = simCounts?.devices ?? kpis.active.v;
   const map = {
     latency: { title: 'Average Latency', subtitle: 'FLEET-WIDE · ms', value: kpis.latency.v, prev: kpis.latency.prev, unit: 'ms', decimals: 1, series: latencySeries, color: '#00DC82' },
     cpu:     { title: 'Average CPU',     subtitle: 'FLEET-WIDE · %',  value: kpis.cpu.v,     prev: kpis.cpu.prev,     unit: '%',  decimals: 1, series: latencySeries.map((p, i) => ({ ...p, v: 40 + Math.sin(i * 0.3) * 10 })), color: '#00DC82' },
-    active:  { title: 'Active Devices',  subtitle: 'OF 12 REGISTERED', value: kpis.active.v, prev: kpis.active.prev, unit: '/12', decimals: 0, series: latencySeries.map((p, i) => ({ ...p, v: 12 })), color: '#00DC82' },
+    active:  { title: 'Active Devices',  subtitle: `OF ${totalDevices} REGISTERED`, value: kpis.active.v, prev: kpis.active.prev, unit: `/${totalDevices}`, decimals: 0, series: latencySeries.map((p) => ({ ...p, v: totalDevices })), color: '#00DC82' },
     tasks:   { title: 'Tasks per Second',subtitle: 'CURRENT THROUGHPUT', value: kpis.tasks.v, prev: kpis.tasks.prev, unit: 't/s', decimals: 0, series: tasksSeries, color: '#FFB224' },
   };
   const k = map[id];

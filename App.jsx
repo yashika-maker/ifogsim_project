@@ -347,13 +347,13 @@ function App() {
       {/* ── Portals ── */}
       <AnimatePresence>
         {openPortal === 'latency' &&
-          <LatencyPortal key="latency" data={latencySeries} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <LatencyPortal key="latency" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology' &&
           <TopologyPortal key="topology" nodeCpu={nodeCpu} deviceState={deviceState} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'cpu' &&
-          <CpuPortal key="cpu" nodeCpu={nodeCpu} deviceState={deviceState} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <CpuPortal key="cpu" nodeCpu={nodeCpu} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'tasks' &&
-          <TasksPortal key="tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+          <TasksPortal key="tasks" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts' &&
           <AlertsPortal key="alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' &&
@@ -363,7 +363,7 @@ function App() {
         {openPortal === 'devices' &&
           <DevicesPortal key="devices" onClose={() => setOpenPortal(null)}/>}
         {openPortal && openPortal.startsWith('kpi-') &&
-          <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} onClose={() => setOpenPortal(null)}/>}
+          <KpiPortal key={openPortal} id={openPortal.slice(4)} kpis={kpis} latencySeries={latencySeries} tasksSeries={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
       </AnimatePresence>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions}/>
