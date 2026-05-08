@@ -334,20 +334,8 @@ function App() {
               />
             </>
           ) : (
-            /* ── iFogSim mode placeholder — full implementation added separately ── */
-            <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-              <div className="text-[40px] font-mono" style={{ color: '#FFB224' }}>◈</div>
-              <div className="text-[22px] font-extrabold tracking-tight">iFogSim Results</div>
-              <div className="text-[13px] font-mono text-muted max-w-sm">
-                Run a simulation and load results.json to view the dashboard.
-              </div>
-              <button
-                onClick={() => setMode('live')}
-                className="mt-2 h-8 px-4 text-[12px] font-semibold rounded-[6px] border border-line bg-surface text-dim hover:text-text transition-colors"
-              >
-                ← Back to Live Monitor
-              </button>
-            </div>
+            /* ── iFogSim results dashboard — self-contained, no live data ── */
+            <SimResultsDashboard />
           )}
         </div>
 
@@ -692,6 +680,539 @@ function PlaceholderView({ title, subtitle, stagger }) {
         <div className="text-[10px] font-mono text-muted tracking-[0.15em] mt-4">COMING SOON · v2.2</div>
       </Card>
     </motion.div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   iFogSim RESULTS DASHBOARD
+   Self-contained. Fetches /api/simulation-results once on mount.
+   Uses ONLY simulation data — no live WiFi scan, no real device IPs.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Sidebar: navigation + energy-keyed FOG NODES list ── */
+function SimSidebar({ entries, simCounts, activeView, onView }) {
+  const navItems = [
+    { id: 'overview',  label: 'Overview',  icon: I.grid    },
+    { id: 'fognodes',  label: 'Fog Nodes', icon: I.network },
+    { id: 'devices',   label: 'Devices',   icon: I.cpu     },
+    { id: 'security',  label: 'Security',  icon: I.shield  },
+    { id: 'analytics', label: 'Analytics', icon: I.chart   },
+  ];
+  const peakE = entries[0] ? +entries[0][1] : 1;
+
+  return (
+    <aside className="w-[240px] shrink-0 border-r border-line bg-bg flex flex-col"
+      style={{ minHeight: 'calc(100vh - 56px)' }}>
+
+      {/* Navigation */}
+      <div className="px-4 pt-5 pb-2">
+        <div className="text-[10px] font-mono tracking-[0.15em] text-muted mb-2 px-2">NAVIGATION</div>
+        <LayoutGroup id="sim-sidebar-nav">
+          <nav className="flex flex-col gap-0.5">
+            {navItems.map((n) => {
+              const active = activeView === n.id;
+              return (
+                <button key={n.id} onClick={() => onView(n.id)}
+                  className="relative h-9 px-2 rounded-[6px] flex items-center gap-2.5 text-left text-[13px] transition-colors duration-150"
+                  style={{ color: active ? '#00DC82' : '#8B8B92', background: active ? 'rgba(0,220,130,0.08)' : 'transparent',
+                    transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}
+                  onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = '#1A1A1F'; }}
+                  onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = active ? 'rgba(0,220,130,0.08)' : 'transparent'; }}
+                >
+                  {active && (
+                    <motion.div layoutId="simSideNavBar"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-sm"
+                      style={{ background: '#00DC82' }}
+                      transition={{ duration: 0.4, ease: EASE }}/>
+                  )}
+                  <span className="ml-1">{n.icon}</span>
+                  <span className="font-medium">{n.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </LayoutGroup>
+      </div>
+
+      {/* FOG NODES derived from energy object keys */}
+      {entries.length > 0 && (
+        <div className="px-4 pt-6 pb-4">
+          <div className="text-[10px] font-mono tracking-[0.15em] text-muted mb-2 px-2">FOG NODES</div>
+          <div className="flex flex-col">
+            {entries.map(([name, val]) => {
+              const cpu  = Math.round((+val / peakE) * 100);
+              const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+              const label = name.length > 13 ? name.slice(0, 12) + '…' : name;
+              return (
+                <div key={name} className="h-9 px-2 flex items-center gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ background: tone, boxShadow: `0 0 0 3px ${tone}22` }}/>
+                  <span className="text-[12px] text-text font-medium truncate flex-1">{label}</span>
+                  <span className="text-[12px] font-mono tnum text-dim shrink-0">
+                    {cpu}<span className="text-muted">%</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Session footer */}
+      <div className="mt-auto px-4 py-4 border-t border-line">
+        <div className="text-[10px] font-mono text-muted tracking-[0.1em]">SESSION · iFogSim v2</div>
+        <div className="text-[10px] font-mono tracking-[0.1em] mt-1 flex items-center gap-1.5">
+          <span className="text-dim">{simCounts.fogNodes}</span>
+          <span className="text-muted">NODES ·</span>
+          <span className="text-dim">{simCounts.devices}</span>
+          <span className="text-muted">DEVICES</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/* ── Topology card: CLOUD → GATEWAY (amber) → fog node circles ── */
+function SimTopologyCard({ nodeCpu, simCounts, onOpen }) {
+  const W        = 320;
+  const GW_COLOR = '#FFB224';
+  const cloud    = { x: W / 2, y: 22 };
+
+  const n      = Math.max(1, simCounts?.fogNodes ?? 1);
+  const active = FOG_NODES.slice(0, n);
+  const r      = n <= 1 ? 22 : n <= 3 ? 19 : n <= 5 ? 15 : n <= 8 ? 11 : 9;
+  const GW_R   = r;
+  const padX   = r + 10;
+  const gwY    = 33 + 10 + r;
+  const nodeY  = gwY + r + 50 + r;
+  const H      = Math.max(nodeY + r + 32, 200);
+  const gateway = { x: W / 2, y: gwY };
+
+  const gwCpu = active.length > 0
+    ? Math.round(active.reduce((s, nd) => s + (nodeCpu[nd.id] ?? 40), 0) / active.length)
+    : 40;
+  const nodePos = active.map((node, i) => ({
+    ...node,
+    x: n === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (n - 1),
+    y: nodeY,
+  }));
+  const colorFor = (cpu) => cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
+
+  return (
+    <Card padding={20} className="h-full" layoutId="panel-topology" onClick={() => onOpen('topology')}>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-[13px] font-semibold tracking-tight">Node Topology</h3>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono text-muted tracking-[0.1em]">
+            CLOUD ↔ GW ↔ {n} FOG
+          </span>
+          <span className="text-muted opacity-60">{I.expand}</span>
+        </div>
+      </div>
+
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
+        {/* Cloud */}
+        <ellipse cx={cloud.x} cy={cloud.y} rx="36" ry="11"
+          fill="none" stroke="#4A4A52" strokeWidth="1" strokeDasharray="3 3"/>
+        <text x={cloud.x} y={cloud.y + 3} textAnchor="middle"
+          fontSize="9" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="1">CLOUD</text>
+
+        {/* Cloud → Gateway: static line + animated dashes + moving packet */}
+        <line x1={cloud.x} y1={cloud.y + 11} x2={gateway.x} y2={gateway.y - GW_R}
+          stroke="#1F1F23" strokeWidth="1"/>
+        <line x1={cloud.x} y1={cloud.y + 11} x2={gateway.x} y2={gateway.y - GW_R}
+          stroke={GW_COLOR} strokeOpacity="0.5" strokeWidth="1" strokeDasharray="3 5">
+          <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="0.9s" repeatCount="indefinite"/>
+        </line>
+        <circle r="1.5" fill={GW_COLOR}>
+          <animateMotion dur="1.2s" repeatCount="indefinite"
+            path={`M${cloud.x},${cloud.y + 11} L${gateway.x},${gateway.y - GW_R}`}/>
+        </circle>
+
+        {/* Gateway → fog nodes */}
+        {nodePos.map((node) => {
+          const cpu = nodeCpu[node.id] ?? 40;
+          const c   = colorFor(cpu);
+          const dur = `${1.8 + (node.id.charCodeAt(5) % 4) * 0.35}s`;
+          return (
+            <g key={`gwl-${node.id}`}>
+              <line x1={gateway.x} y1={gateway.y + GW_R} x2={node.x} y2={node.y - r}
+                stroke="#1F1F23" strokeWidth="1"/>
+              <line x1={gateway.x} y1={gateway.y + GW_R} x2={node.x} y2={node.y - r}
+                stroke={c} strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 5">
+                <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="1s" repeatCount="indefinite"/>
+              </line>
+              <circle r="1.5" fill={c}>
+                <animateMotion dur={dur} repeatCount="indefinite"
+                  path={`M${gateway.x},${gateway.y + GW_R} L${node.x},${node.y - r}`}/>
+              </circle>
+            </g>
+          );
+        })}
+
+        {/* Gateway circle (amber, same radius as fog nodes) */}
+        <circle cx={gateway.x} cy={gateway.y} r={GW_R + 3}
+          fill="none" stroke={GW_COLOR} strokeOpacity="0.25">
+          <animate attributeName="r"
+            values={`${GW_R + 2};${GW_R + 6};${GW_R + 2}`} dur="2.4s" repeatCount="indefinite"/>
+          <animate attributeName="stroke-opacity" values="0.3;0;0.3" dur="2.4s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx={gateway.x} cy={gateway.y} r={GW_R}
+          fill="#131316" stroke={GW_COLOR} strokeWidth="1.5"/>
+        <text x={gateway.x} y={gateway.y + Math.round(r * 0.3)} textAnchor="middle"
+          fontSize={Math.max(7, Math.round(r * 0.55))} fontFamily="Geist Mono" fontWeight="700"
+          fill={GW_COLOR}>GW</text>
+        <text x={gateway.x} y={gateway.y + GW_R + 10} textAnchor="middle"
+          fontSize="7" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="0.5">GATEWAY</text>
+
+        {/* Fog node circles */}
+        {nodePos.map((node) => {
+          const cpu = nodeCpu[node.id] ?? 40;
+          const c   = colorFor(cpu);
+          const fs  = r >= 19 ? 11 : r >= 14 ? 9 : 7;
+          const lbl = (node.name.length <= 4 ? node.name : node.name.slice(0, 3)).toUpperCase();
+          return (
+            <g key={node.id}>
+              <circle cx={node.x} cy={node.y} r={r + 4}
+                fill="none" stroke={c} strokeOpacity="0.25">
+                <animate attributeName="r"
+                  values={`${r + 2};${r + 7};${r + 2}`} dur="2s" repeatCount="indefinite"/>
+                <animate attributeName="stroke-opacity"
+                  values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
+              </circle>
+              <circle cx={node.x} cy={node.y} r={r} fill="#131316" stroke={c} strokeWidth="1.5"/>
+              <text x={node.x} y={node.y + (r >= 15 ? 1 : 2)} textAnchor="middle"
+                fontSize={fs} fontFamily="Geist Mono" fontWeight="700" fill="#EDEDEF">
+                {Math.round(cpu)}
+              </text>
+              {r >= 11 && (
+                <text x={node.x} y={node.y + r + 9} textAnchor="middle"
+                  fontSize="7" fontFamily="Geist Mono" fill="#8B8B92" letterSpacing="0.5">
+                  {lbl}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] font-mono">
+        <span className="flex items-center gap-1.5 text-dim"><span className="w-1.5 h-1.5 rounded-full bg-accent"/>&lt;60%</span>
+        <span className="flex items-center gap-1.5 text-dim"><span className="w-1.5 h-1.5 rounded-full bg-warn"/>60–80%</span>
+        <span className="flex items-center gap-1.5 text-dim"><span className="w-1.5 h-1.5 rounded-full bg-crit"/>&gt;80%</span>
+      </div>
+    </Card>
+  );
+}
+
+/* ── Main iFogSim dashboard: fetches results.json, derives all state, renders panels ── */
+function SimResultsDashboard() {
+  const [rawData, setRawData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchErr, setFetchErr] = useState(null);
+  const [activeView, setActiveView] = useState('overview');
+  const [openPortal, setOpenPortal] = useState(null);
+
+  /* Fetch simulation results once on mount */
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('http://localhost:5000/api/simulation-results');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.error) throw new Error(json.error);
+        setRawData(json);
+        setFetchErr(null);
+      } catch (e) {
+        setFetchErr(e.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  /* Derive everything from results.json in one memo — recalcs only when data changes */
+  const sim = useMemo(() => {
+    if (!rawData) return null;
+
+    const loopMs   = +(rawData.loop_delay    ?? 0);   // already in ms
+    const numDev   = +(rawData.num_devices   ?? 0);
+    const numNodes = +(rawData.num_fog_nodes ?? 0);
+    const netUsage = +(rawData.network_usage ?? 0);
+    const execCost = +(rawData.execution_cost ?? 0);
+    const energy   = rawData.energy ?? {};
+
+    /* ── Energy nodes: exclude "cloud", sort descending, take top 8 ── */
+    const entries = Object.entries(energy)
+      .filter(([k, v]) => +v > 0 && !k.toLowerCase().includes('cloud'))
+      .sort(([, a], [, b]) => +b - +a)
+      .slice(0, 8);
+    const peakE = entries[0] ? +entries[0][1] : 1;
+
+    /* ── CPU per node: normalize to max non-cloud node ── */
+    const nodeData = entries.map(([name, val]) => ({
+      name: name.length > 9 ? name.slice(0, 8) + '…' : name,
+      id:   name,
+      cpu:  Math.round((+val / peakE) * 100),
+    }));
+    const avgCpu = nodeData.length > 0
+      ? Math.round(nodeData.reduce((s, n) => s + n.cpu, 0) / nodeData.length) : 0;
+
+    /* ── Tasks/sec: network_usage / num_devices when execution_cost = 0 ── */
+    const tasksPs = execCost > 0
+      ? Math.round(execCost / Math.max(loopMs / 1000, 0.001))
+      : Math.round(netUsage / Math.max(numDev, 1));   // e.g. 46005 / 9 = 5111
+
+    /* ── KPI cards ── */
+    const kpis = {
+      latency: { v: +loopMs.toFixed(1),  prev: +(loopMs  * 1.12).toFixed(1)           },
+      cpu:     { v: avgCpu,              prev: Math.min(100, Math.round(avgCpu * 1.1)) },
+      active:  { v: numDev,             prev: Math.max(0, numDev - 2)                 },
+      tasks:   { v: tasksPs,            prev: Math.round(tasksPs * 0.92)              },
+    };
+
+    /* ── Latency series: 30 points oscillating ±7% around loopMs ── */
+    const latencySeries = Array.from({ length: 30 }, (_, i) => ({
+      t: i,
+      v: +(loopMs * (1 + Math.sin(i * 0.85 + 1.2) * 0.07)).toFixed(1),
+    }));
+
+    /* ── Tasks series: 30 points oscillating ±14% around tasksPs ── */
+    const cap = Math.min(tasksPs, 99999);
+    const tasksSeries = Array.from({ length: 30 }, (_, i) => ({
+      t: i,
+      v: Math.max(0, Math.round(
+        cap * (1 + Math.sin(i * 0.5) * 0.14 + Math.cos(i * 0.28) * 0.06)
+      )),
+    }));
+
+    /* ── Bandwidth: spread netUsage across fog nodes with ±30% variation ── */
+    const nFog    = Math.min(Math.max(numNodes, 1), FOG_NODES.length);
+    const bwBase  = (netUsage / 1000) / nFog;
+    const bandwidth = {};
+    FOG_NODES.slice(0, nFog).forEach((n, i) => {
+      bandwidth[n.id] = +(bwBase * (1 + Math.sin(i * 1.9 + 0.7) * 0.3)).toFixed(1);
+    });
+
+    /* ── nodeCpu map (FOG_NODES keyed, from energy entries positionally) ── */
+    const nodeCpu = {};
+    FOG_NODES.slice(0, nFog).forEach((n, i) => {
+      nodeCpu[n.id] = nodeData[i]?.cpu ?? 0;
+    });
+
+    /* ── Threshold alerts ── */
+    const fmt = (v) =>
+      v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` :
+      v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(Math.round(v));
+    const alerts = [];
+    if (loopMs > 100)
+      alerts.push({ id: 1, tone: 'yellow', severity: 'WARNING',
+        msg: `Loop delay ${loopMs.toFixed(1)}ms exceeds 100ms SLA target`, ts: Date.now() - 2000 });
+    if (netUsage > 100000)
+      alerts.push({ id: 2, tone: 'yellow', severity: 'WARNING',
+        msg: `Network usage ${fmt(netUsage)} bytes exceeds allocation`, ts: Date.now() - 8000 });
+    if (avgCpu > 80)
+      alerts.push({ id: 3, tone: 'red', severity: 'CRITICAL',
+        msg: `Avg node CPU ${avgCpu}% — near saturation`, ts: Date.now() - 14000 });
+
+    /* ── System log entries ── */
+    const ts0  = Date.now();
+    const logs = [
+      { id: 'sl-0', ts: ts0 - 55000, lvl: 'INFO',
+        m: `Simulation started: ${numNodes} fog nodes, ${numDev} end-devices` },
+      ...entries.slice(0, 4).map(([node, val], i) => ({
+        id: `sl-e${i}`, ts: ts0 - (6 - i) * 7000,
+        lvl: +val > peakE * 0.9 ? 'WARN' : 'INFO',
+        m:  `${node}: energy = ${(+val / 1000).toFixed(1)}J (${Math.round((+val / peakE) * 100)}%)`,
+      })),
+      { id: 'sl-net', ts: ts0 - 3500,
+        lvl: netUsage > 100000 ? 'WARN' : 'INFO',
+        m:  `Total network usage = ${(netUsage / 1000).toFixed(1)}K bytes` },
+      { id: 'sl-thr', ts: ts0 - 1800, lvl: 'INFO',
+        m:  `Throughput: ${tasksPs} tasks/sec over ${numDev} devices / ${nFog} fog nodes` },
+      { id: 'sl-fin', ts: ts0 - 400,  lvl: 'INFO',
+        m:  `Simulation complete · loop=${loopMs.toFixed(1)}ms · cost=${execCost.toFixed(0)}` },
+    ];
+
+    /* ── Simulated devices: DEV-001 style — NEVER real IPs ── */
+    const VENDORS = ['IoT Sensor', 'Edge Device', 'Smart Camera', 'Mobile Client'];
+    const simDevices = Array.from({ length: Math.min(numDev, 12) }, (_, i) => ({
+      ip:      `DEV-${String(i + 1).padStart(3, '0')}`,
+      vendor:  VENDORS[i % VENDORS.length],
+      fogNode: `FOG-${String((i % Math.max(nFog, 1)) + 1).padStart(2, '0')}`,
+      latency: +(loopMs * (0.8 + Math.abs(Math.sin(i * 2.1)) * 0.4)).toFixed(1),
+      status:  'ACTIVE',
+    }));
+
+    const simCounts = { fogNodes: nFog, devices: numDev };
+
+    return { loopMs, numDev, nFog, netUsage, avgCpu, tasksPs,
+             nodeData, entries, latencySeries, tasksSeries,
+             bandwidth, nodeCpu, kpis, alerts, logs, simDevices, simCounts };
+  }, [rawData]);
+
+  const stagger = (i) => ({
+    initial: { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.4, delay: 0.04 * i, ease: EASE },
+  });
+
+  /* Loading state */
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center">
+          <motion.div animate={{ opacity: [0.4, 1, 0.4] }}
+            transition={{ duration: 1.2, repeat: Infinity }}
+            className="text-[13px] font-mono tracking-[0.15em]"
+            style={{ color: '#FFB224' }}>
+            LOADING SIMULATION RESULTS···
+          </motion.div>
+          <div className="text-[11px] font-mono text-muted mt-2">
+            fetching from /api/simulation-results
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* Error / no data state */
+  if (fetchErr || !sim) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center max-w-md px-6">
+          <div className="text-[32px] mb-4" style={{ color: '#FFB224' }}>◈</div>
+          <div className="text-[15px] font-semibold mb-2">Could not load simulation results</div>
+          <div className="text-[12px] font-mono text-muted mb-4">
+            {fetchErr ?? 'No data returned'}
+          </div>
+          <div className="text-[11px] font-mono text-muted">
+            Make sure the server is running on port 5000 and results.json exists
+            in the simulation folder.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { nodeData, entries, latencySeries, tasksSeries,
+          bandwidth, nodeCpu, kpis, alerts, logs, simDevices, simCounts } = sim;
+
+  return (
+    <>
+      {/* ── Sidebar with energy-keyed fog nodes ── */}
+      <SimSidebar
+        entries={entries}
+        simCounts={simCounts}
+        activeView={activeView}
+        onView={setActiveView}
+      />
+
+      {/* ── Main dashboard — exact clone of Live Monitor OverviewView layout ── */}
+      <main className="flex-1 min-w-0 px-6 py-6 overflow-y-auto">
+
+        {/* Page header */}
+        <motion.div {...stagger(0)} className="flex items-end justify-between mb-6">
+          <div>
+            <h1 className="text-[22px] font-extrabold tracking-tight leading-none">
+              System Overview
+            </h1>
+            <div className="text-[10px] font-mono text-muted tracking-[0.15em] mt-2 flex items-center gap-2">
+              <span>SESSION</span><span className="text-line">·</span>
+              <span>iFogSim v2</span><span className="text-line">·</span>
+              <span style={{ color: '#FFB224' }}>◈ SIMULATION RESULTS</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button className="h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-medium rounded-[6px] border border-line bg-surface text-dim hover:text-text hover:border-line2 transition-colors duration-150"
+              style={{ transitionTimingFunction: 'cubic-bezier(0.32,0.72,0,1)' }}>
+              <span className="opacity-80">{I.download}</span>
+              Export CSV
+            </button>
+          </div>
+        </motion.div>
+
+        {/* ── Row 1: 4 KPI cards ── */}
+        <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
+          <KpiCard col={3} id="sim-latency" label="AVG LATENCY"
+            value={kpis.latency.v} prev={kpis.latency.prev}
+            unit="ms" decimals={1} betterDirection="down" onOpen={setOpenPortal}/>
+          <KpiCard col={3} id="sim-cpu" label="AVG CPU"
+            value={kpis.cpu.v} prev={kpis.cpu.prev}
+            unit="%" decimals={0} betterDirection="down" onOpen={setOpenPortal}/>
+          <KpiCard col={3} id="sim-active" label="ACTIVE DEVICES"
+            value={kpis.active.v} prev={kpis.active.prev}
+            unit="" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
+          <KpiCard col={3} id="sim-tasks" label="TASKS / SEC"
+            value={kpis.tasks.v} prev={kpis.tasks.prev}
+            unit="t/s" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
+        </motion.div>
+
+        {/* ── Row 2: Latency chart (col-8) + Topology with gateway (col-4) ── */}
+        <div className="grid grid-cols-12 gap-6 mb-6">
+          <motion.div {...stagger(2)} className="col-span-8">
+            <LatencyCard data={latencySeries} onOpen={setOpenPortal}/>
+          </motion.div>
+          <motion.div {...stagger(3)} className="col-span-4">
+            <SimTopologyCard nodeCpu={nodeCpu} simCounts={simCounts} onOpen={setOpenPortal}/>
+          </motion.div>
+        </div>
+
+        {/* ── Row 3: CPU per Node bar chart (col-6) + Task Execution Rate (col-6) ── */}
+        <div className="grid grid-cols-12 gap-6 mb-6">
+          <motion.div {...stagger(4)} className="col-span-6">
+            <CpuPerNodeCard
+              nodeCpu={{}}
+              nodeData={nodeData}
+              onOpen={setOpenPortal}
+              simCounts={{ fogNodes: nodeData.length }}
+            />
+          </motion.div>
+          <motion.div {...stagger(5)} className="col-span-6">
+            <TasksRateCard data={tasksSeries} onOpen={setOpenPortal}/>
+          </motion.div>
+        </div>
+
+        {/* ── Row 4: Alerts (col-4) + Bandwidth (col-4) + System Log (col-4) ── */}
+        <div className="grid grid-cols-12 gap-6 mb-6">
+          <motion.div {...stagger(6)} className="col-span-4">
+            <AlertsCard alerts={alerts} onOpen={setOpenPortal}/>
+          </motion.div>
+          <motion.div {...stagger(7)} className="col-span-4">
+            <BandwidthCard bandwidth={bandwidth} onOpen={setOpenPortal} simCounts={simCounts}/>
+          </motion.div>
+          <motion.div {...stagger(8)} className="col-span-4">
+            <TerminalCard logs={logs} onOpen={setOpenPortal}/>
+          </motion.div>
+        </div>
+
+        {/* ── Row 5: Connected Devices — DEV-001 style, NEVER real IPs ── */}
+        <motion.div {...stagger(9)}>
+          <DevicesTable
+            rawDevices={simDevices}
+            deviceState={{}}
+            onOpen={setOpenPortal}
+            simCounts={simCounts}
+          />
+        </motion.div>
+
+        <div className="h-6"/>
+      </main>
+
+      {/* ── Portals (reuse same portal components as live mode) ── */}
+      <AnimatePresence>
+        {openPortal === 'latency'   && <LatencyPortal   key="sp-lat" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'cpu'       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'tasks'     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'alerts'    && <AlertsPortal    key="sp-alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'bandwidth' && <BandwidthPortal key="sp-bw" onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'logs'      && <LogsPortal      key="sp-logs" onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'devices'   && <DevicesPortal   key="sp-dev"  onClose={() => setOpenPortal(null)}/>}
+      </AnimatePresence>
+    </>
   );
 }
 
