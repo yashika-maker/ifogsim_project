@@ -94,8 +94,8 @@ def scan_devices():
     network = get_network_range()
     print(f"Scanning network: {network}")
     result = subprocess.run(
-        ["nmap", "-sn", "--host-timeout", "3s", network],
-        capture_output=True, text=True, timeout=60
+        ["nmap", "-sn", network],
+        capture_output=True, text=True, timeout=300
     )
     devices = []
     current = {}
@@ -128,15 +128,17 @@ def scan_devices():
                 vendor = vendor_match.group(1)
                 if vendor != "Unknown":
                     current["vendor"] = vendor
-    if current:
-        devices.append(current)
-
     # Mark local device
     local_ip = get_local_ip()
     for d in devices:
         if d["ip"] == local_ip:
             d["vendor"] = "This MacBook Pro"
             d["hostname"] = socket.gethostname()
+
+    # Append the last device (not appended in loop)
+    if current:
+        if not any(d["ip"] == current.get("ip") for d in devices):
+            devices.append(current)
 
     return devices
 
@@ -186,7 +188,7 @@ def scan():
     }
 
     base = os.path.dirname(os.path.abspath(__file__))
-    with open(f"{base}/results.json", "w") as f:
+    with open(f"{base}/network_status.json", "w") as f:
         json.dump(data, f, indent=2)
 
     print(f"✅ Found {len(devices)} devices, {num_fog_nodes} fog node(s)")

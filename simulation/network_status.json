@@ -1,0 +1,59 @@
+{
+  "local_ip": "192.168.1.7",
+  "network": "192.168.1.0/24",
+  "num_devices": 4,
+  "num_fog_nodes": 1,
+  "default_gateway": "192.168.1.1",
+  "devices": [
+    {
+      "ip": "192.168.1.1",
+      "hostname": "192.168.1.1",
+      "mac": "B4:A7:C6:18:0C:60",
+      "vendor": "Servercom (India) Private Limited",
+      "latency": 3.8,
+      "status": "active",
+      "is_gateway": true
+    },
+    {
+      "ip": "192.168.1.3",
+      "hostname": "",
+      "mac": "96:69:D5:98:53:8E",
+      "vendor": "Unknown Device",
+      "latency": 79.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.5",
+      "hostname": "",
+      "mac": "2A:FE:57:6E:86:BB",
+      "vendor": "Unknown Device",
+      "latency": 92.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.7",
+      "hostname": "",
+      "mac": "",
+      "vendor": "Unknown Device",
+      "latency": 0,
+      "status": "active",
+      "is_gateway": false
+    }
+  ],
+  "cpu_usage": 6.7,
+  "bandwidth": {
+    "sent_kbps": 0.0,
+    "recv_kbps": 0.0
+  },
+  "execution_time": 40,
+  "network_usage": 0.0,
+  "loop_delay": 43.7,
+  "energy": {
+    "local": 670.0
+  },
+  "cpu_delays": {
+    "system": 6.7
+  }
+}

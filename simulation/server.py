@@ -1,12 +1,18 @@
 import http.server
 import json
 import os
+import sys
 import threading
 import time
 from urllib.parse import urlparse, parse_qs
 
 PORT = 5000
 BASE = os.path.dirname(os.path.abspath(__file__))
+
+# Import scan() directly — server runs with sudo, so nmap gets root privileges
+# without needing a separate subprocess escalation.
+sys.path.insert(0, BASE)
+from network_scanner import scan as run_network_scan
 
 VALID_SCENARIOS = {'dcns', 'vrgame', 'microservices'}
 
@@ -15,9 +21,9 @@ def run_scan():
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        parsed  = urlparse(self.path)
-        path    = parsed.path
-        params  = parse_qs(parsed.query)
+        parsed = urlparse(self.path)
+        path   = parsed.path
+        params = parse_qs(parsed.query)
 
         allowed = ('/', '/api/network-status', '/api/simulation-results')
         if path not in allowed:
@@ -32,15 +38,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
 
-        # /api/simulation-results?scenario=<id>  →  results_<id>.json
-        # /api/simulation-results (no param)      →  results.json
-        if path == '/api/simulation-results':
+        if path == '/api/network-status':
+            # Live WiFi scan data — written exclusively by network_scanner.py
+            fname = f"{BASE}/network_status.json"
+
+        elif path == '/api/simulation-results':
+            # iFogSim results — written exclusively by parse.py
             scenario = params.get('scenario', [None])[0]
             if scenario in VALID_SCENARIOS:
                 fname = f"{BASE}/results_{scenario}.json"
             else:
                 fname = f"{BASE}/results.json"
+
         else:
+            # Root '/' — simulation metrics for Live Monitor KPI cards
             fname = f"{BASE}/results.json"
 
         try:
@@ -52,13 +63,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(json.dumps({"error": str(e)}).encode())
 
     def do_POST(self):
-        print("Starting live network scan...")
-        threading.Thread(target=run_scan).start()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(json.dumps({"status": "scanning"}).encode())
+        parsed = urlparse(self.path)
+        path   = parsed.path
+
+        if path == '/api/rescan':
+            # Call scan() directly in this process — inherits the server's sudo
+            # privileges so nmap can perform ARP/ICMP discovery without a separate
+            # subprocess escalation.
+            print("🔄 Rescan requested via /api/rescan — running scan directly ...")
+            data = run_network_scan()  # blocks (~40 s) then writes network_status.json
+            device_count = len(data.get("devices", [])) if data else 0
+
+            print(f"✅ Rescan complete — {device_count} device(s) found")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": "complete", "devices": device_count}).encode())
+        else:
+            self.send_response(404)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps({"error": "not found"}).encode())
 
     def do_OPTIONS(self):
         self.send_response(200)
@@ -70,7 +96,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-# Auto scan on startup
+# Auto scan on startup — writes to network_status.json
 print("🔍 Running initial network scan...")
 threading.Thread(target=run_scan).start()
 

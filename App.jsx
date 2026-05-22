@@ -122,7 +122,7 @@ function App() {
   useEffect(() => {
     const fetchSimData = async () => {
       try {
-        const res = await fetch('http://localhost:5000');
+        const res = await fetch('http://localhost:5000/api/network-status');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();
 
