@@ -96,6 +96,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+import psutil
+
+def update_bandwidth():
+    while True:
+        try:
+            net1 = psutil.net_io_counters()
+            time.sleep(3)
+            net2 = psutil.net_io_counters()
+            sent = round((net2.bytes_sent - net1.bytes_sent) / 1024 / 3, 2)
+            recv = round((net2.bytes_recv - net1.bytes_recv) / 1024 / 3, 2)
+            fname = f"{BASE}/network_status.json"
+            if os.path.exists(fname):
+                with open(fname) as f:
+                    data = json.load(f)
+                data["bandwidth"] = {"sent_kbps": sent, "recv_kbps": recv}
+                data["network_usage"] = sent + recv
+                with open(fname, "w") as f:
+                    json.dump(data, f, indent=2)
+        except Exception as e:
+            time.sleep(3)
+
+threading.Thread(target=update_bandwidth, daemon=True).start()
+
 # Auto scan on startup — writes to network_status.json
 print("🔍 Running initial network scan...")
 threading.Thread(target=run_scan).start()
