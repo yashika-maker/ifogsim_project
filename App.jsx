@@ -147,8 +147,13 @@ function App() {
           });
         }
 
-        // Pick a random device to anchor this tick's device-state update
-        const dev = DEVICES[Math.floor(Math.random() * DEVICES.length)];
+        // Pick a random real device for log generation
+        const realDevs = raw.devices ?? [];
+        const gateway  = realDevs.find((d) => d.is_gateway);
+        const edges    = realDevs.filter((d) => !d.is_gateway);
+        const randReal = edges.length > 0 ? edges[Math.floor(Math.random() * edges.length)] : realDevs[0];
+        const devId    = randReal ? randReal.ip : 'unknown';
+        const fogName  = gateway ? (gateway.vendor || gateway.ip) : 'Alpha';
 
         // loop_delay is ms-per-loop → invert to tasks/sec
         const tasksPerSec = raw.loop_delay > 0
@@ -156,10 +161,10 @@ function App() {
           : 200;
 
         handleData({
-          deviceId:    dev.id,
+          deviceId:    devId,
           latency:     raw.execution_time ?? 45,
-          cpuUsage:    nodeCpuMap[dev.fogNode] ?? 50,
-          fogNode:     dev.fogNode,
+          cpuUsage:    nodeCpuMap[fogName] ?? raw.cpu_usage ?? 50,
+          fogNode:     fogName,
           timestamp:   Date.now(),
           tasksPerSec,
           bandwidth:   Object.keys(bandwidthMap).length > 0 ? bandwidthMap : undefined,

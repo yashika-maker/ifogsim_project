@@ -1,5 +1,5 @@
 {
-  "local_ip": "192.168.1.7",
+  "local_ip": "192.168.1.17",
   "network": "192.168.1.0/24",
   "num_devices": 3,
   "num_fog_nodes": 1,
@@ -7,24 +7,24 @@
   "devices": [
     {
       "ip": "192.168.1.1",
-      "hostname": "192.168.1.1",
-      "mac": "B4:A7:C6:18:0C:60",
-      "vendor": "Servercom (India) Private Limited",
-      "latency": 9.2,
+      "hostname": "",
+      "mac": "BC:62:D2:2B:B5:78",
+      "vendor": "Genexis International",
+      "latency": 6.9,
       "status": "active",
       "is_gateway": true
     },
     {
-      "ip": "192.168.1.6",
+      "ip": "192.168.1.19",
       "hostname": "",
-      "mac": "0E:46:45:3C:34:7B",
+      "mac": "62:01:46:32:7D:3E",
       "vendor": "Unknown Device",
-      "latency": 110.0,
+      "latency": 130.0,
       "status": "active",
       "is_gateway": false
     },
     {
-      "ip": "192.168.1.7",
+      "ip": "192.168.1.17",
       "hostname": "",
       "mac": "",
       "vendor": "Unknown Device",
@@ -33,18 +33,18 @@
       "is_gateway": false
     }
   ],
-  "cpu_usage": 17.5,
+  "cpu_usage": 1.2,
   "bandwidth": {
-    "sent_kbps": 0.67,
-    "recv_kbps": 0.0
+    "sent_kbps": 9.33,
+    "recv_kbps": 53.0
   },
   "execution_time": 30,
-  "network_usage": 0.67,
-  "loop_delay": 39.733333333333334,
+  "network_usage": 62.33,
+  "loop_delay": 45.63333333333333,
   "energy": {
-    "local": 1750.0
+    "local": 120.0
   },
   "cpu_delays": {
-    "system": 17.5
+    "system": 1.2
   }
 }
