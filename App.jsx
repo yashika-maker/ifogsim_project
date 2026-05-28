@@ -973,6 +973,8 @@ function SimResultsDashboard() {
       ? entries
       : Array.from({ length: Math.min(Math.max(numNodes, 1), 8) }, (_, i) => [`node-${i}`, 1000 - i * 100]);
 
+    const peakE = effectiveEntries[0] ? +effectiveEntries[0][1] : 1;
+
     /* ── CPU per node: normalize relative to min/max range ── */
     const energyVals = effectiveEntries.map(([, v]) => +v);
     const minE = energyVals.length > 0 ? Math.min(...energyVals) : 0;
