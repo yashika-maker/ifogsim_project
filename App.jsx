@@ -1260,7 +1260,7 @@ function SimResultsDashboard() {
 
       {/* ── Portals (reuse same portal components as live mode) ── */}
       <AnimatePresence>
-        {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal   key="sp-lat" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal key="sp-lat" data={latencySeries} simCounts={simCounts} isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}

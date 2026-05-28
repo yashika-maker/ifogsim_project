@@ -61,13 +61,14 @@ const stagger = (i) => ({
 });
 
 /* ─────────────────────────  LATENCY DEEP DIVE  ───────────────────────── */
-function LatencyPortal({ data, onClose, simCounts }) {
+function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices }) {
   const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const last = data[data.length - 1]?.v ?? 0;
 
-  // ── Own fetch for real device latencies ──────────────────────
+  // ── Own fetch for real device latencies (live mode only) ──────────────────────
   const [rawDevices, setRawDevices] = useState([]);
   useEffect(() => {
+    if (isSimMode) return;
     const load = async () => {
       try {
         const res = await fetch('http://localhost:5000/api/network-status');
@@ -86,7 +87,7 @@ function LatencyPortal({ data, onClose, simCounts }) {
     load();
     const id = setInterval(load, 5000);
     return () => clearInterval(id);
-  }, []);
+  }, [isSimMode]);
 
   const series = useMemo(() => {
     return Array.from({ length: 250 }, (_, i) => {
@@ -103,13 +104,16 @@ function LatencyPortal({ data, onClose, simCounts }) {
     return { p50: p(0.5), p95: p(0.95), p99: p(0.99) };
   }, [data]);
 
-  // Real devices sorted by latency descending — top 5
+  // Devices sorted by latency descending — top 5
   const worst = useMemo(() => {
-    return [...rawDevices]
+    const devs = isSimMode
+      ? (simDevices ?? []).map((d, i) => ({ ip: d.id, vendor: d.type ?? 'Edge Device', latency: +(40 + i * 5).toFixed(1) }))
+      : rawDevices;
+    return [...devs]
       .filter((d) => d.ip)
       .sort((a, b) => +(b.latency ?? 0) - +(a.latency ?? 0))
       .slice(0, 5);
-  }, [rawDevices]);
+  }, [rawDevices, isSimMode, simDevices]);
   return (
     <PortalShell layoutId="panel-latency" title="Latency Deep Dive" subtitle="5-MINUTE HISTORY · 250 SAMPLES" onClose={onClose}>
       <div className="p-6 grid grid-cols-12 gap-6">
