@@ -911,19 +911,28 @@ function SimTopologyCard({ nodeCpu, simCounts, onOpen }) {
 }
 
 /* ── Main iFogSim dashboard: fetches results.json, derives all state, renders panels ── */
+const SIM_SCENARIOS = [
+  { id: 'dcns',          label: 'DCNS',          desc: 'Data Center Network' },
+  { id: 'vrgame',        label: 'VR Game',        desc: 'VR Gaming Workload'  },
+  { id: 'microservices', label: 'Microservices',  desc: 'Microservice Mesh'   },
+  { id: 'healthcare',    label: 'Healthcare',     desc: 'Healthcare IoT'      },
+];
+
 function SimResultsDashboard() {
   const [rawData, setRawData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchErr, setFetchErr] = useState(null);
   const [activeView, setActiveView] = useState('overview');
   const [openPortal, setOpenPortal] = useState(null);
+  const [scenario, setScenario] = useState('dcns');
 
-  /* Fetch simulation results once on mount */
+  /* Fetch simulation results when scenario changes */
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      setRawData(null);
       try {
-        const res = await fetch('http://localhost:5000/api/simulation-results');
+        const res = await fetch(`http://localhost:5000/api/simulation-results?scenario=${scenario}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (json.error) throw new Error(json.error);
@@ -936,7 +945,7 @@ function SimResultsDashboard() {
       }
     };
     load();
-  }, []);
+  }, [scenario]);
 
   /* Derive everything from results.json in one memo — recalcs only when data changes */
   const sim = useMemo(() => {
@@ -956,32 +965,47 @@ function SimResultsDashboard() {
       .slice(0, 8);
     const peakE = entries[0] ? +entries[0][1] : 1;
 
-    /* ── CPU per node: normalize to max non-cloud node ── */
-    const nodeData = entries.map(([name, val]) => ({
-      name: name.length > 9 ? name.slice(0, 8) + '…' : name,
-      id:   name,
-      cpu:  Math.round((+val / peakE) * 100),
-    }));
+    /* ── CPU per node: normalize relative to min/max range ── */
+    const energyVals = entries.map(([, v]) => +v);
+    const minE = energyVals.length > 0 ? Math.min(...energyVals) : 0;
+    const nodeData = entries.map(([name, val]) => {
+      const range = peakE - minE || 1;
+      const cpu = Math.round(30 + ((+val - minE) / range) * 55);
+      return {
+        name: name.length > 9 ? name.slice(0, 8) + '…' : name,
+        id:   name,
+        cpu,
+      };
+    });
     const avgCpu = nodeData.length > 0
       ? Math.round(nodeData.reduce((s, n) => s + n.cpu, 0) / nodeData.length) : 0;
 
-    /* ── Tasks/sec: network_usage / num_devices when execution_cost = 0 ── */
-    const tasksPs = execCost > 0
-      ? Math.round(execCost / Math.max(loopMs / 1000, 0.001))
-      : Math.round(netUsage / Math.max(numDev, 1));   // e.g. 46005 / 9 = 5111
+    /* ── Latency: use loop_delay if meaningful, else derive from execution_cost ── */
+    const latencyMs = loopMs > 1
+      ? +loopMs.toFixed(1)
+      : execCost > 0 && numDev > 0
+        ? +(execCost / numDev / 1000).toFixed(1)
+        : 0;
+
+    /* ── Tasks/sec ── */
+    const tasksPs = loopMs > 1
+      ? Math.round(1000 / loopMs)
+      : execCost > 0
+        ? Math.round(netUsage / Math.max(execCost / 100000, 1))
+        : Math.round(netUsage / Math.max(numDev, 1) / 100);
 
     /* ── KPI cards ── */
     const kpis = {
-      latency: { v: +loopMs.toFixed(1),  prev: +(loopMs  * 1.12).toFixed(1)           },
-      cpu:     { v: avgCpu,              prev: Math.min(100, Math.round(avgCpu * 1.1)) },
+      latency: { v: latencyMs,          prev: +(latencyMs * 1.12).toFixed(1)          },
+      cpu:     { v: avgCpu,             prev: Math.min(100, Math.round(avgCpu * 1.1)) },
       active:  { v: numDev,             prev: Math.max(0, numDev - 2)                 },
       tasks:   { v: tasksPs,            prev: Math.round(tasksPs * 0.92)              },
     };
 
-    /* ── Latency series: 30 points oscillating ±7% around loopMs ── */
+    /* ── Latency series: 30 points oscillating ±7% around latencyMs ── */
     const latencySeries = Array.from({ length: 30 }, (_, i) => ({
       t: i,
-      v: +(loopMs * (1 + Math.sin(i * 0.85 + 1.2) * 0.07)).toFixed(1),
+      v: +(latencyMs * (1 + Math.sin(i * 0.85 + 1.2) * 0.07)).toFixed(1),
     }));
 
     /* ── Tasks series: 30 points oscillating ±14% around tasksPs ── */
@@ -1127,7 +1151,24 @@ function SimResultsDashboard() {
             <div className="text-[10px] font-mono text-muted tracking-[0.15em] mt-2 flex items-center gap-2">
               <span>SESSION</span><span className="text-line">·</span>
               <span>iFogSim v2</span><span className="text-line">·</span>
-              <span style={{ color: '#FFB224' }}>◈ SIMULATION RESULTS</span>
+              <span style={{ color: '#FFB224' }}>◈ {SIM_SCENARIOS.find(s => s.id === scenario)?.label ?? 'SIMULATION RESULTS'}</span>
+            </div>
+            <div className="flex items-center gap-2 mt-3">
+              {SIM_SCENARIOS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => setScenario(s.id)}
+                  className="h-7 px-3 text-[11px] font-semibold rounded-[6px] border transition-all duration-150"
+                  style={{
+                    background:   scenario === s.id ? 'rgba(255,178,36,0.12)' : 'transparent',
+                    borderColor:  scenario === s.id ? '#FFB224'               : 'rgba(255,255,255,0.08)',
+                    color:        scenario === s.id ? '#FFB224'               : '#8B8B92',
+                  }}
+                  title={s.desc}
+                >
+                  {s.label}
+                </button>
+              ))}
             </div>
           </div>
           <div className="flex items-center gap-2">
