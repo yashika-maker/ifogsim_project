@@ -1264,7 +1264,7 @@ function SimResultsDashboard() {
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
-        {openPortal === 'kpi-active' && <LatencyPortal  key="sp-active" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'kpi-active' && <DevicesPortal key="sp-dev-active" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts'    && <AlertsPortal    key="sp-alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' && <BandwidthPortal key="sp-bw" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'logs'      && <LogsPortal      key="sp-logs" onClose={() => setOpenPortal(null)}/>}
