@@ -695,7 +695,7 @@ function PlaceholderView({ title, subtitle, stagger }) {
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Sidebar: navigation + energy-keyed FOG NODES list ── */
-function SimSidebar({ entries, simCounts, activeView, onView }) {
+function SimSidebar({ entries, nodeData, simCounts, activeView, onView }) {
   const navItems = [
     { id: 'overview',  label: 'Overview',  icon: I.grid    },
     { id: 'fognodes',  label: 'Fog Nodes', icon: I.network },
@@ -745,7 +745,7 @@ function SimSidebar({ entries, simCounts, activeView, onView }) {
           <div className="text-[10px] font-mono tracking-[0.15em] text-muted mb-2 px-2">FOG NODES</div>
           <div className="flex flex-col">
             {entries.map(([name, val], idx) => {
-              const cpu  = Math.round((+val / peakE) * 100);
+              const cpu  = nodeData?.[idx]?.cpu ?? Math.round((+val / peakE) * 100);
               const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
               const fogName = FOG_NODES[idx]?.name ?? name;
               const fogId   = FOG_NODES[idx]?.id   ?? name;
@@ -1028,7 +1028,7 @@ function SimResultsDashboard() {
     }));
 
     /* ── Bandwidth: spread netUsage across fog nodes with ±30% variation ── */
-    const nFog    = Math.min(Math.max(numNodes, 1), FOG_NODES.length);
+    const nFog    = Math.min(Math.max(effectiveEntries.length, numNodes, 1), FOG_NODES.length);
     const bwBase  = (netUsage / 1000) / nFog;
     const bandwidth = {};
     FOG_NODES.slice(0, nFog).forEach((n, i) => {
@@ -1144,6 +1144,7 @@ function SimResultsDashboard() {
       {/* ── Sidebar with energy-keyed fog nodes ── */}
       <SimSidebar
         entries={effectiveEntries}
+        nodeData={nodeData}
         simCounts={simCounts}
         activeView={activeView}
         onView={setActiveView}
@@ -1192,16 +1193,16 @@ function SimResultsDashboard() {
 
         {/* ── Row 1: 4 KPI cards ── */}
         <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
-          <KpiCard col={3} id="sim-latency" label="AVG LATENCY"
+          <KpiCard col={3} id="latency" label="AVG LATENCY"
             value={kpis.latency.v} prev={kpis.latency.prev}
             unit="ms" decimals={1} betterDirection="down" onOpen={setOpenPortal}/>
-          <KpiCard col={3} id="sim-cpu" label="AVG CPU"
+          <KpiCard col={3} id="cpu" label="AVG CPU"
             value={kpis.cpu.v} prev={kpis.cpu.prev}
             unit="%" decimals={0} betterDirection="down" onOpen={setOpenPortal}/>
-          <KpiCard col={3} id="sim-active" label="ACTIVE DEVICES"
+          <KpiCard col={3} id="active" label="ACTIVE DEVICES"
             value={kpis.active.v} prev={kpis.active.prev}
             unit="" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
-          <KpiCard col={3} id="sim-tasks" label="TASKS / SEC"
+          <KpiCard col={3} id="tasks" label="TASKS / SEC"
             value={kpis.tasks.v} prev={kpis.tasks.prev}
             unit="t/s" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
         </motion.div>
@@ -1259,10 +1260,11 @@ function SimResultsDashboard() {
 
       {/* ── Portals (reuse same portal components as live mode) ── */}
       <AnimatePresence>
-        {openPortal === 'latency'   && <LatencyPortal   key="sp-lat" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal   key="sp-lat" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
-        {openPortal === 'cpu'       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
-        {openPortal === 'tasks'     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'kpi-active' && <LatencyPortal  key="sp-active" data={latencySeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts'    && <AlertsPortal    key="sp-alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' && <BandwidthPortal key="sp-bw" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'logs'      && <LogsPortal      key="sp-logs" onClose={() => setOpenPortal(null)}/>}
