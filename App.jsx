@@ -744,10 +744,12 @@ function SimSidebar({ entries, simCounts, activeView, onView }) {
         <div className="px-4 pt-6 pb-4">
           <div className="text-[10px] font-mono tracking-[0.15em] text-muted mb-2 px-2">FOG NODES</div>
           <div className="flex flex-col">
-            {entries.map(([name, val]) => {
+            {entries.map(([name, val], idx) => {
               const cpu  = Math.round((+val / peakE) * 100);
               const tone = cpu > 80 ? '#E5484D' : cpu > 60 ? '#FFB224' : '#00DC82';
-              const label = name.length > 13 ? name.slice(0, 12) + '…' : name;
+              const fogName = FOG_NODES[idx]?.name ?? name;
+              const fogId   = FOG_NODES[idx]?.id   ?? name;
+              const label   = fogName;
               return (
                 <div key={name} className="h-9 px-2 flex items-center gap-2.5">
                   <span className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -990,9 +992,9 @@ function SimResultsDashboard() {
     /* ── Tasks/sec ── */
     const tasksPs = loopMs > 1
       ? Math.round(1000 / loopMs)
-      : execCost > 0
-        ? Math.round(netUsage / Math.max(execCost / 100000, 1))
-        : Math.round(netUsage / Math.max(numDev, 1) / 100);
+      : execCost > 0 && numDev > 0
+        ? Math.min(999, Math.round(numDev * 1000 / Math.max(execCost / 1000, 1)))
+        : Math.min(999, Math.round(netUsage / Math.max(numDev, 1) / 100));
 
     /* ── KPI cards ── */
     const kpis = {
@@ -1210,7 +1212,7 @@ function SimResultsDashboard() {
         <div className="grid grid-cols-12 gap-6 mb-6">
           <motion.div {...stagger(4)} className="col-span-6">
             <CpuPerNodeCard
-              nodeCpu={{}}
+              nodeCpu={nodeCpu}
               nodeData={nodeData}
               onOpen={setOpenPortal}
               simCounts={{ fogNodes: nodeData.length }}
