@@ -970,7 +970,7 @@ function SimResultsDashboard() {
       .slice(0, 8);
     /* ── If no energy data, generate placeholder nodes from num_fog_nodes ── */
     const effectiveEntries = entries.length > 0
-      ? entries
+      ? entries.slice(0, Math.max(numNodes, 1))
       : Array.from({ length: Math.min(Math.max(numNodes, 1), 8) }, (_, i) => [`node-${i}`, 1000 - i * 100]);
 
     const peakE = effectiveEntries[0] ? +effectiveEntries[0][1] : 1;
@@ -1028,7 +1028,7 @@ function SimResultsDashboard() {
     }));
 
     /* ── Bandwidth: spread netUsage across fog nodes with ±30% variation ── */
-    const nFog    = Math.min(Math.max(effectiveEntries.length, numNodes, 1), FOG_NODES.length);
+    const nFog    = Math.min(Math.max(numNodes, 1), FOG_NODES.length);
     const bwBase  = (netUsage / 1000) / nFog;
     const bandwidth = {};
     FOG_NODES.slice(0, nFog).forEach((n, i) => {
