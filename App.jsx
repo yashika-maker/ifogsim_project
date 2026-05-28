@@ -960,17 +960,25 @@ function SimResultsDashboard() {
     const execCost = +(rawData.execution_cost ?? 0);
     const energy   = rawData.energy ?? {};
 
-    /* ── Energy nodes: exclude "cloud", sort descending, take top 8 ── */
+    /* ── Energy nodes: exclude cloud/proxy/d- prefixes, sort descending, take top 8 ── */
     const entries = Object.entries(energy)
-      .filter(([k, v]) => +v > 0 && !k.toLowerCase().includes('cloud'))
+      .filter(([k, v]) => +v > 0
+        && !k.toLowerCase().includes('cloud')
+        && !k.toLowerCase().includes('proxy')
+        && !k.match(/^d-\d/))
       .sort(([, a], [, b]) => +b - +a)
       .slice(0, 8);
     const peakE = entries[0] ? +entries[0][1] : 1;
 
+    /* ── If no energy data, generate placeholder nodes from num_fog_nodes ── */
+    const effectiveEntries = entries.length > 0
+      ? entries
+      : Array.from({ length: Math.min(numNodes, 8) }, (_, i) => [`node-${i}`, 1000 - i * 50]);
+
     /* ── CPU per node: normalize relative to min/max range ── */
-    const energyVals = entries.map(([, v]) => +v);
+    const energyVals = effectiveEntries.map(([, v]) => +v);
     const minE = energyVals.length > 0 ? Math.min(...energyVals) : 0;
-    const nodeData = entries.map(([name, val]) => {
+    const nodeData = effectiveEntries.map(([name, val]) => {
       const range = peakE - minE || 1;
       const cpu = Math.round(30 + ((+val - minE) / range) * 55);
       return {
@@ -1053,7 +1061,7 @@ function SimResultsDashboard() {
     const logs = [
       { id: 'sl-0', ts: ts0 - 55000, lvl: 'INFO',
         m: `Simulation started: ${numNodes} fog nodes, ${numDev} end-devices` },
-      ...entries.slice(0, 4).map(([node, val], i) => ({
+      ...effectiveEntries.slice(0, 4).map(([node, val], i) => ({
         id: `sl-e${i}`, ts: ts0 - (6 - i) * 7000,
         lvl: +val > peakE * 0.9 ? 'WARN' : 'INFO',
         m:  `${node}: energy = ${(+val / 1000).toFixed(1)}J (${Math.round((+val / peakE) * 100)}%)`,
@@ -1080,7 +1088,7 @@ function SimResultsDashboard() {
     const simCounts = { fogNodes: nFog, devices: numDev };
 
     return { loopMs, numDev, nFog, netUsage, avgCpu, tasksPs,
-             nodeData, entries, latencySeries, tasksSeries,
+             nodeData, entries, effectiveEntries, latencySeries, tasksSeries,
              bandwidth, nodeCpu, kpis, alerts, logs, simDevices, simCounts };
   }, [rawData]);
 
@@ -1128,14 +1136,14 @@ function SimResultsDashboard() {
     );
   }
 
-  const { nodeData, entries, latencySeries, tasksSeries,
+  const { nodeData, entries, effectiveEntries, latencySeries, tasksSeries,
           bandwidth, nodeCpu, kpis, alerts, logs, simDevices, simCounts } = sim;
 
   return (
     <>
       {/* ── Sidebar with energy-keyed fog nodes ── */}
       <SimSidebar
-        entries={entries}
+        entries={effectiveEntries}
         simCounts={simCounts}
         activeView={activeView}
         onView={setActiveView}
