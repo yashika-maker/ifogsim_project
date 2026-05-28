@@ -14,7 +14,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 from network_scanner import scan as run_network_scan
 
-VALID_SCENARIOS = {'dcns', 'vrgame', 'microservices'}
+VALID_SCENARIOS = {'dcns', 'vrgame', 'microservices', 'healthcare'}
 
 def run_scan():
     os.system(f'cd {BASE} && sudo python3 network_scanner.py')

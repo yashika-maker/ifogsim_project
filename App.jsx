@@ -968,12 +968,10 @@ function SimResultsDashboard() {
         && !k.match(/^d-\d/))
       .sort(([, a], [, b]) => +b - +a)
       .slice(0, 8);
-    const peakE = entries[0] ? +entries[0][1] : 1;
-
     /* ── If no energy data, generate placeholder nodes from num_fog_nodes ── */
     const effectiveEntries = entries.length > 0
       ? entries
-      : Array.from({ length: Math.min(numNodes, 8) }, (_, i) => [`node-${i}`, 1000 - i * 50]);
+      : Array.from({ length: Math.min(Math.max(numNodes, 1), 8) }, (_, i) => [`node-${i}`, 1000 - i * 100]);
 
     /* ── CPU per node: normalize relative to min/max range ── */
     const energyVals = effectiveEntries.map(([, v]) => +v);

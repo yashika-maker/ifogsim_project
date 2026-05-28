@@ -10,7 +10,7 @@
       "hostname": "",
       "mac": "BC:62:D2:2B:B5:78",
       "vendor": "Genexis International",
-      "latency": 6.9,
+      "latency": 5.0,
       "status": "active",
       "is_gateway": true
     },
@@ -19,7 +19,7 @@
       "hostname": "",
       "mac": "62:01:46:32:7D:3E",
       "vendor": "Unknown Device",
-      "latency": 130.0,
+      "latency": 57.0,
       "status": "active",
       "is_gateway": false
     },
@@ -33,18 +33,18 @@
       "is_gateway": false
     }
   ],
-  "cpu_usage": 1.2,
+  "cpu_usage": 7.1,
   "bandwidth": {
     "sent_kbps": 0.0,
-    "recv_kbps": 0.33
+    "recv_kbps": 0.0
   },
   "execution_time": 30,
-  "network_usage": 0.33,
-  "loop_delay": 45.63333333333333,
+  "network_usage": 0.0,
+  "loop_delay": 20.666666666666668,
   "energy": {
-    "local": 120.0
+    "local": 710.0
   },
   "cpu_delays": {
-    "system": 1.2
+    "system": 7.1
   }
 }
