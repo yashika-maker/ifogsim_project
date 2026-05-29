@@ -160,9 +160,14 @@ function App() {
           ? Math.round(1000 / raw.loop_delay)
           : 200;
 
+        // Use avg device latency for live graph animation
+        const avgLatency = raw.devices && raw.devices.length > 0
+          ? raw.devices.reduce((s, d) => s + (d.latency ?? 0), 0) / raw.devices.length
+          : raw.loop_delay > 0 ? raw.loop_delay : 45;
+
         handleData({
           deviceId:    devId,
-          latency:     raw.execution_time ?? 45,
+          latency:     +avgLatency.toFixed(1),
           cpuUsage:    nodeCpuMap[fogName] ?? raw.cpu_usage ?? 50,
           fogNode:     fogName,
           timestamp:   Date.now(),
@@ -177,6 +182,16 @@ function App() {
             fogNodes: raw.num_fog_nodes != null ? raw.num_fog_nodes : prev.fogNodes,
           }));
         }
+
+        // Directly update KPIs from raw scan data
+        const liveAvgLat = +avgLatency.toFixed(1);
+        const liveCpu    = +(raw.cpu_usage ?? 50);
+        setKpis((prev) => ({
+          ...prev,
+          latency: { v: liveAvgLat, prev: prev.latency.v },
+          cpu:     { v: liveCpu,    prev: prev.cpu.v },
+          tasks:   { v: tasksPerSec, prev: prev.tasks.v },
+        }));
 
         // Real device list from server scan
         // Accepts: raw.devices, raw.scan_results (array or object keyed by IP)
@@ -973,10 +988,15 @@ function SimResultsDashboard() {
     const id = setInterval(() => {
       tickSimRef.current += 1;
       const t = tickSimRef.current;
-      const loopMs = +(rawData.loop_delay ?? 45);
-      const latencyMs = loopMs > 1 ? loopMs : 45;
-      const netUsage = +(rawData.network_usage ?? 0);
+      const loopMs = +(rawData.loop_delay ?? 0);
+      const execCost = +(rawData.execution_cost ?? 0);
       const numDev = +(rawData.num_devices ?? 1);
+      const latencyMs = loopMs > 1
+        ? +loopMs.toFixed(1)
+        : execCost > 0 && numDev > 0
+          ? +(execCost / numDev / 1000).toFixed(1)
+          : 45;
+      const netUsage = +(rawData.network_usage ?? 0);
       const tasksPs = loopMs > 1
         ? Math.round(1000 / loopMs)
         : Math.min(999, Math.round(netUsage / Math.max(numDev, 1) / 100));
@@ -1306,7 +1326,7 @@ function SimResultsDashboard() {
 
       {/* ── Portals (reuse same portal components as live mode) ── */}
       <AnimatePresence>
-        {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal key="sp-lat" data={latencySeries} simCounts={simCounts} isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal key="sp-lat" data={latencySeries} simCounts={simCounts} isSimMode={true} simDevices={simDevices} rawSimData={rawData} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}

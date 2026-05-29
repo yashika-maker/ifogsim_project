@@ -61,7 +61,7 @@ const stagger = (i) => ({
 });
 
 /* ─────────────────────────  LATENCY DEEP DIVE  ───────────────────────── */
-function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices }) {
+function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices, rawSimData }) {
   const activeNodes = FOG_NODES.slice(0, simCounts?.fogNodes ?? FOG_NODES.length);
   const last = data[data.length - 1]?.v ?? 0;
 
@@ -90,12 +90,22 @@ function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices }) {
   }, [isSimMode]);
 
   const series = useMemo(() => {
+    if (isSimMode) {
+      const baseLatency = data[data.length - 1]?.v ?? 45;
+      return Array.from({ length: 250 }, (_, i) => {
+        const row = { t: i };
+        activeNodes.forEach((n, ni) => {
+          row[n.id] = +(baseLatency + Math.sin((i + ni * 8) * 0.05) * 18 + (ni % 2 ? 6 : -3) + (Math.random() - 0.5) * 8).toFixed(1);
+        });
+        return row;
+      });
+    }
     return data.map((d) => {
       const row = { t: d.t };
       activeNodes.forEach((n) => { row[n.id] = d.v; });
       return row;
     });
-  }, [data, activeNodes.length]);
+  }, [data, activeNodes.length, isSimMode]);
   const pcts = useMemo(() => {
     const sorted = [...data].map((d) => d.v).sort((a, b) => a - b);
     const p = (q) => sorted[Math.floor(sorted.length * q)] ?? 0;
