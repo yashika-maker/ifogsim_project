@@ -927,6 +927,9 @@ function SimResultsDashboard() {
   const [activeView, setActiveView] = useState('overview');
   const [openPortal, setOpenPortal] = useState(null);
   const [scenario, setScenario] = useState('dcns');
+  const [animLatency, setAnimLatency] = useState(null);
+  const [animTasks, setAnimTasks] = useState(null);
+  const tickSimRef = useRef(0);
 
   /* Fetch simulation results when scenario changes */
   useEffect(() => {
@@ -948,6 +951,49 @@ function SimResultsDashboard() {
     };
     load();
   }, [scenario]);
+
+  /* ── Sync animated KPI values ── */
+  const [animKpis, setAnimKpis] = useState(null);
+  useEffect(() => {
+    if (!animLatency || !animTasks) return;
+    const latV = animLatency[animLatency.length - 1]?.v ?? 0;
+    const tasksV = animTasks[animTasks.length - 1]?.v ?? 0;
+    const baseCpu = sim?.kpis?.cpu?.v ?? 50;
+    const cpuV = +(baseCpu + Math.sin(Date.now() / 3000) * 5).toFixed(1);
+    setAnimKpis((prev) => ({
+      latency: { v: latV,  prev: prev?.latency?.v ?? latV  },
+      tasks:   { v: tasksV, prev: prev?.tasks?.v  ?? tasksV },
+      cpu:     { v: cpuV,  prev: prev?.cpu?.v     ?? cpuV  },
+    }));
+  }, [animLatency, animTasks]);
+
+  /* ── Animate latency and tasks series ── */
+  useEffect(() => {
+    if (!rawData) return;
+    const id = setInterval(() => {
+      tickSimRef.current += 1;
+      const t = tickSimRef.current;
+      const loopMs = +(rawData.loop_delay ?? 45);
+      const latencyMs = loopMs > 1 ? loopMs : 45;
+      const netUsage = +(rawData.network_usage ?? 0);
+      const numDev = +(rawData.num_devices ?? 1);
+      const tasksPs = loopMs > 1
+        ? Math.round(1000 / loopMs)
+        : Math.min(999, Math.round(netUsage / Math.max(numDev, 1) / 100));
+      setAnimLatency((prev) => {
+        const arr = prev ?? Array.from({ length: 30 }, (_, i) => ({ t: i, v: latencyMs }));
+        const newV = +(latencyMs * (1 + Math.sin(t * 0.85 + 1.2) * 0.07)).toFixed(1);
+        return arr.slice(1).concat({ t, v: newV });
+      });
+      setAnimTasks((prev) => {
+        const arr = prev ?? Array.from({ length: 30 }, (_, i) => ({ t: i, v: tasksPs }));
+        const cap = Math.min(tasksPs, 99999);
+        const newV = Math.max(0, Math.round(cap * (1 + Math.sin(t * 0.5) * 0.14 + Math.cos(t * 0.28) * 0.06)));
+        return arr.slice(1).concat({ t, v: newV });
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [rawData]);
 
   /* Derive everything from results.json in one memo — recalcs only when data changes */
   const sim = useMemo(() => {
@@ -1194,23 +1240,23 @@ function SimResultsDashboard() {
         {/* ── Row 1: 4 KPI cards ── */}
         <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
           <KpiCard col={3} id="latency" label="AVG LATENCY"
-            value={kpis.latency.v} prev={kpis.latency.prev}
+            value={animKpis?.latency?.v ?? kpis.latency.v} prev={animKpis?.latency?.prev ?? kpis.latency.prev}
             unit="ms" decimals={1} betterDirection="down" onOpen={setOpenPortal}/>
           <KpiCard col={3} id="cpu" label="AVG CPU"
-            value={kpis.cpu.v} prev={kpis.cpu.prev}
+            value={animKpis?.cpu?.v ?? kpis.cpu.v} prev={animKpis?.cpu?.prev ?? kpis.cpu.prev}
             unit="%" decimals={0} betterDirection="down" onOpen={setOpenPortal}/>
           <KpiCard col={3} id="active" label="ACTIVE DEVICES"
             value={kpis.active.v} prev={kpis.active.prev}
             unit="" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
           <KpiCard col={3} id="tasks" label="TASKS / SEC"
-            value={kpis.tasks.v} prev={kpis.tasks.prev}
+            value={animKpis?.tasks?.v ?? kpis.tasks.v} prev={animKpis?.tasks?.prev ?? kpis.tasks.prev}
             unit="t/s" decimals={0} betterDirection="up" onOpen={setOpenPortal}/>
         </motion.div>
 
         {/* ── Row 2: Latency chart (col-8) + Topology with gateway (col-4) ── */}
         <div className="grid grid-cols-12 gap-6 mb-6">
           <motion.div {...stagger(2)} className="col-span-8">
-            <LatencyCard data={latencySeries} onOpen={setOpenPortal}/>
+            <LatencyCard data={animLatency ?? latencySeries} onOpen={setOpenPortal}/>
           </motion.div>
           <motion.div {...stagger(3)} className="col-span-4">
             <SimTopologyCard nodeCpu={nodeCpu} simCounts={simCounts} onOpen={setOpenPortal}/>
@@ -1228,7 +1274,7 @@ function SimResultsDashboard() {
             />
           </motion.div>
           <motion.div {...stagger(5)} className="col-span-6">
-            <TasksRateCard data={tasksSeries} onOpen={setOpenPortal}/>
+            <TasksRateCard data={animTasks ?? tasksSeries} onOpen={setOpenPortal}/>
           </motion.div>
         </div>
 

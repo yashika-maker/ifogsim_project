@@ -35,11 +35,11 @@
   ],
   "cpu_usage": 7.1,
   "bandwidth": {
-    "sent_kbps": 1.0,
-    "recv_kbps": 1.0
+    "sent_kbps": 9.67,
+    "recv_kbps": 4.67
   },
   "execution_time": 30,
-  "network_usage": 2.0,
+  "network_usage": 14.34,
   "loop_delay": 20.666666666666668,
   "energy": {
     "local": 710.0
