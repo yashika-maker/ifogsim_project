@@ -4,7 +4,7 @@
   "execution_time": 264.0,
   "execution_cost": 0.0,
   "network_usage": 46410.0,
-  "loop_delay": 54.47762534798642,
+  "loop_delay": 54.48,
   "cpu_delays": {
     "ECG_FEATURE_ANALYSIS": 0.15419121804287378,
     "ECG": 4.494224346783491,

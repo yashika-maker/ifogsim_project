@@ -1,10 +1,10 @@
 {
-  "num_fog_nodes": 3,
-  "num_devices": 9,
+  "num_fog_nodes": 4,
+  "num_devices": 64,
   "execution_time": 2089.0,
-  "execution_cost": 544536.2560009073,
-  "network_usage": 77545.3,
-  "loop_delay": 225.15702405515665,
+  "execution_cost": 341219.99,
+  "network_usage": 129857.6,
+  "loop_delay": 10.37,
   "cpu_delays": {
     "GLOBAL_GAME_STATE": 0.3390022005587743,
     "CLASSIFICATION": 0.5361701777912904,
