@@ -114,14 +114,20 @@ function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices, rawSim
 
   // Devices sorted by latency descending — top 5
   const worst = useMemo(() => {
-    const devs = isSimMode
-      ? (simDevices ?? []).map((d, i) => ({ ip: d.id, vendor: d.type ?? 'Edge Device', latency: +(40 + i * 5).toFixed(1) }))
-      : rawDevices;
-    return [...devs]
+    if (isSimMode) {
+      const baseV = data[data.length - 1]?.v ?? 45;
+      const devs = (simDevices ?? []).map((d, i) => ({
+        ip: d.ip ?? d.id,
+        vendor: d.vendor ?? d.type ?? 'Edge Device',
+        latency: +(baseV * (1 + (i * 0.15 + Math.sin(i * 1.3) * 0.2))).toFixed(1),
+      }));
+      return devs.sort((a, b) => b.latency - a.latency).slice(0, 5);
+    }
+    return [...rawDevices]
       .filter((d) => d.ip)
       .sort((a, b) => +(b.latency ?? 0) - +(a.latency ?? 0))
       .slice(0, 5);
-  }, [rawDevices, isSimMode, simDevices]);
+  }, [rawDevices, isSimMode, simDevices, data]);
   return (
     <PortalShell layoutId="panel-latency" title="Latency Deep Dive" subtitle="5-MINUTE HISTORY · 250 SAMPLES" onClose={onClose}>
       <div className="p-6 grid grid-cols-12 gap-6">
@@ -1243,12 +1249,24 @@ function LogsPortal({ onClose }) {
 }
 
 /* ─────────────────────────  DEVICES PORTAL  ───────────────────────── */
-function DevicesPortal({ onClose }) {
+function DevicesPortal({ onClose, isSimMode, simDevices }) {
   const [devices, setDevices] = useState([]);
   const [query,   setQuery]   = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (isSimMode) {
+      const devs = (simDevices ?? []).map((d) => ({
+        ip:       d.ip ?? d.id,
+        vendor:   d.vendor ?? d.type ?? 'Edge Device',
+        latency:  d.latency ?? 0,
+        status:   d.status ?? 'active',
+        is_gateway: false,
+      }));
+      setDevices(devs);
+      setLoading(false);
+      return;
+    }
     const fetchData = async () => {
       try {
         const res = await fetch('http://localhost:5000/api/network-status');
@@ -1268,14 +1286,13 @@ function DevicesPortal({ onClose }) {
           }
         }
       } catch {
-        // keep existing data on error
         setLoading(false);
       }
     };
     fetchData();
     const id = setInterval(fetchData, 5000);
     return () => clearInterval(id);
-  }, []);
+  }, [isSimMode, simDevices]);
 
   const visible = query.trim()
     ? devices.filter((d) => {

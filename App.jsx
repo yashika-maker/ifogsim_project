@@ -1330,11 +1330,11 @@ function SimResultsDashboard() {
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
-        {openPortal === 'kpi-active' && <DevicesPortal key="sp-dev-active" onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'kpi-active' && <DevicesPortal key="sp-dev-active" isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts'    && <AlertsPortal    key="sp-alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' && <BandwidthPortal key="sp-bw" onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'logs'      && <LogsPortal      key="sp-logs" onClose={() => setOpenPortal(null)}/>}
-        {openPortal === 'devices'   && <DevicesPortal   key="sp-dev"  onClose={() => setOpenPortal(null)}/>}
+        {openPortal === 'devices'   && <DevicesPortal   key="sp-dev"  isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
       </AnimatePresence>
     </>
   );
