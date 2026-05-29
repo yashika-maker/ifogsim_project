@@ -90,14 +90,12 @@ function LatencyPortal({ data, onClose, simCounts, isSimMode, simDevices }) {
   }, [isSimMode]);
 
   const series = useMemo(() => {
-    return Array.from({ length: 250 }, (_, i) => {
-      const row = { t: i };
-      activeNodes.forEach((n, ni) => {
-        row[n.id] = +(40 + Math.sin((i + ni * 8) * 0.05) * 18 + (ni % 2 ? 6 : -3) + (Math.random() - 0.5) * 8).toFixed(1);
-      });
+    return data.map((d) => {
+      const row = { t: d.t };
+      activeNodes.forEach((n) => { row[n.id] = d.v; });
       return row;
     });
-  }, [activeNodes.length]);
+  }, [data, activeNodes.length]);
   const pcts = useMemo(() => {
     const sorted = [...data].map((d) => d.v).sort((a, b) => a - b);
     const p = (q) => sorted[Math.floor(sorted.length * q)] ?? 0;
