@@ -667,7 +667,7 @@ function CpuPortal({ nodeCpu, onClose, simCounts }) {
 }
 
 /* ─────────────────────────  TASKS PORTAL  ───────────────────────── */
-function TasksPortal({ onClose }) {
+function TasksPortal({ onClose, isSimMode, simDevices, simCounts }) {
   // ── Own state ────────────────────────────────────────────────
   const [rawDevices,  setRawDevices]  = useState([]);
   const [numDevices,  setNumDevices]  = useState(0);
@@ -681,6 +681,39 @@ function TasksPortal({ onClose }) {
   const taskIdRef = useRef(0);
 
   useEffect(() => {
+    if (isSimMode) {
+      const arr = simDevices ?? [];
+      const nDev = simCounts?.devices ?? arr.length;
+      const nFog = simCounts?.fogNodes ?? 1;
+      setRawDevices(arr);
+      setNumDevices(nDev);
+      setNumFogNodes(nFog);
+      const active = FOG_NODES.slice(0, nFog);
+      const tps = 10;
+      const tick = () => {
+        const t = tickRef.current++;
+        const row = { t };
+        active.forEach((nd, i) => {
+          row[nd.id] = Math.max(0, Math.round(tps + Math.sin((t + i * 4) * 0.3) * tps * 0.15));
+        });
+        setHistory((prev) => [...prev.slice(-29), row]);
+        setTotalTasks((prev) => prev + tps);
+        if (arr.length > 0) {
+          const dev = arr[taskIdRef.current % arr.length];
+          const fog = active[taskIdRef.current % active.length];
+          setRecentTasks((prev) => [{
+            id:  ++taskIdRef.current,
+            dev: dev.ip ?? dev.id,
+            fog: fog.id,
+            ms:  (dev.latency ?? 10).toFixed(1),
+            ts:  new Date().toLocaleTimeString('en-GB', { hour12: false }),
+          }, ...prev].slice(0, 8));
+        }
+      };
+      tick();
+      const id = setInterval(tick, 2000);
+      return () => clearInterval(id);
+    }
     const load = async () => {
       try {
         const res = await fetch('http://localhost:5000/api/network-status');

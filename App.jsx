@@ -1074,7 +1074,7 @@ function SimResultsDashboard() {
     const kpis = {
       latency: { v: latencyMs,          prev: +(latencyMs * 1.12).toFixed(1)          },
       cpu:     { v: avgCpu,             prev: Math.min(100, Math.round(avgCpu * 1.1)) },
-      active:  { v: Math.min(numDev, 12), prev: Math.max(0, Math.min(numDev, 12) - 2)  },
+      active:  { v: numDev, prev: Math.max(0, numDev - 2) },
       tasks:   { v: tasksPs,            prev: Math.round(tasksPs * 0.92)              },
     };
 
@@ -1338,7 +1338,7 @@ function SimResultsDashboard() {
         {(openPortal === 'latency' || openPortal === 'kpi-latency')   && <LatencyPortal key="sp-lat" data={latencySeries} simCounts={simCounts} isSimMode={true} simDevices={simDevices} rawSimData={rawData} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'topology'  && <TopologyPortal  key="sp-topo" nodeCpu={nodeCpu} deviceState={{}} bandwidth={bandwidth} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
         {(openPortal === 'cpu' || openPortal === 'kpi-cpu')       && <CpuPortal       key="sp-cpu"  nodeCpu={nodeCpu} deviceState={{}} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
-        {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} onClose={() => setOpenPortal(null)}/>}
+        {(openPortal === 'tasks' || openPortal === 'kpi-tasks')     && <TasksPortal     key="sp-tasks" data={tasksSeries} simCounts={simCounts} isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'kpi-active' && <DevicesPortal key="sp-dev-active" isSimMode={true} simDevices={simDevices} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'alerts'    && <AlertsPortal    key="sp-alerts" alerts={alerts} onClose={() => setOpenPortal(null)}/>}
         {openPortal === 'bandwidth' && <BandwidthPortal key="sp-bw" onClose={() => setOpenPortal(null)}/>}
