@@ -81,5 +81,11 @@
     "classifier->client": 0.1
   },
   "num_fog_nodes": 4,
-  "num_devices": 64
+  "num_devices": 64,
+  "device_latency_range": [
+    1,
+    2
+  ],
+  "fog_latency": 2,
+  "cloud_latency": 100
 }

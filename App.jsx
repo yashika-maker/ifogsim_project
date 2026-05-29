@@ -1074,7 +1074,7 @@ function SimResultsDashboard() {
     const kpis = {
       latency: { v: latencyMs,          prev: +(latencyMs * 1.12).toFixed(1)          },
       cpu:     { v: avgCpu,             prev: Math.min(100, Math.round(avgCpu * 1.1)) },
-      active:  { v: numDev,             prev: Math.max(0, numDev - 2)                 },
+      active:  { v: Math.min(numDev, 12), prev: Math.max(0, Math.min(numDev, 12) - 2)  },
       tasks:   { v: tasksPs,            prev: Math.round(tasksPs * 0.92)              },
     };
 
@@ -1142,12 +1142,16 @@ function SimResultsDashboard() {
     ];
 
     /* ── Simulated devices: DEV-001 style — NEVER real IPs ── */
+    const cpuDelayVals = Object.values(rawData.cpu_delays ?? {}).map((v) => +v).filter((v) => v > 0).sort((a, b) => b - a);
     const VENDORS = ['IoT Sensor', 'Edge Device', 'Smart Camera', 'Mobile Client'];
     const simDevices = Array.from({ length: Math.min(numDev, 12) }, (_, i) => ({
       ip:      `DEV-${String(i + 1).padStart(3, '0')}`,
       vendor:  VENDORS[i % VENDORS.length],
       fogNode: `FOG-${String((i % Math.max(nFog, 1)) + 1).padStart(2, '0')}`,
-      latency: +(loopMs * (0.8 + Math.abs(Math.sin(i * 2.1)) * 0.4)).toFixed(1),
+      latency: (() => {
+        const range = rawData.device_latency_range ?? [latencyMs * 0.7, latencyMs * 1.3];
+        return +(range[0] + (range[1] - range[0]) * Math.abs(Math.sin(i * 2.1))).toFixed(1);
+      })(),
       status:  'ACTIVE',
     }));
 
@@ -1257,6 +1261,10 @@ function SimResultsDashboard() {
           </div>
         </motion.div>
 
+        {/* ── View switching ── */}
+        {activeView === 'fognodes' && <FogNodesView nodeCpu={nodeCpu} bandwidth={bandwidth} deviceState={{}} onOpenPortal={setOpenPortal} stagger={stagger} simCounts={simCounts} rawDevices={simDevices}/>}
+        {activeView === 'devices' && <DevicesView rawDevices={simDevices} simCounts={simCounts} deviceState={{}} onOpenPortal={setOpenPortal} stagger={stagger}/>}
+        {activeView === 'overview' && <>
         {/* ── Row 1: 4 KPI cards ── */}
         <motion.div {...stagger(1)} className="grid grid-cols-12 gap-6 mb-6">
           <KpiCard col={3} id="latency" label="AVG LATENCY"
@@ -1322,6 +1330,7 @@ function SimResultsDashboard() {
         </motion.div>
 
         <div className="h-6"/>
+        </>}
       </main>
 
       {/* ── Portals (reuse same portal components as live mode) ── */}
