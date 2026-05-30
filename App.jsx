@@ -1144,7 +1144,7 @@ function SimResultsDashboard() {
     /* ── Simulated devices: DEV-001 style — NEVER real IPs ── */
     const cpuDelayVals = Object.values(rawData.cpu_delays ?? {}).map((v) => +v).filter((v) => v > 0).sort((a, b) => b - a);
     const VENDORS = ['IoT Sensor', 'Edge Device', 'Smart Camera', 'Mobile Client'];
-    const simDevices = Array.from({ length: Math.min(numDev, 12) }, (_, i) => ({
+    const simDevices = Array.from({ length: Math.min(numDev, 64) }, (_, i) => ({
       ip:      `DEV-${String(i + 1).padStart(3, '0')}`,
       vendor:  VENDORS[i % VENDORS.length],
       fogNode: `FOG-${String((i % Math.max(nFog, 1)) + 1).padStart(2, '0')}`,
