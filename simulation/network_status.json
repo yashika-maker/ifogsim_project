@@ -1,7 +1,7 @@
 {
   "local_ip": "192.168.1.17",
   "network": "192.168.1.0/24",
-  "num_devices": 3,
+  "num_devices": 8,
   "num_fog_nodes": 1,
   "default_gateway": "192.168.1.1",
   "devices": [
@@ -10,16 +10,61 @@
       "hostname": "",
       "mac": "BC:62:D2:2B:B5:78",
       "vendor": "Genexis International",
-      "latency": 5.0,
+      "latency": 9.5,
       "status": "active",
       "is_gateway": true
+    },
+    {
+      "ip": "192.168.1.2",
+      "hostname": "",
+      "mac": "68:B9:C2:4D:E4:14",
+      "vendor": "Earda Technologies",
+      "latency": 13.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.5",
+      "hostname": "",
+      "mac": "A0:92:08:DF:5F:28",
+      "vendor": "Tuya Smart",
+      "latency": 22.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.8",
+      "hostname": "",
+      "mac": "C2:F4:45:B0:E4:68",
+      "vendor": "Unknown Device",
+      "latency": 21.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.12",
+      "hostname": "",
+      "mac": "AC:F1:08:16:6B:58",
+      "vendor": "LG Innotek",
+      "latency": 31.0,
+      "status": "active",
+      "is_gateway": false
+    },
+    {
+      "ip": "192.168.1.13",
+      "hostname": "",
+      "mac": "3E:E8:CC:B9:B0:37",
+      "vendor": "Unknown Device",
+      "latency": 5.6,
+      "status": "active",
+      "is_gateway": false
     },
     {
       "ip": "192.168.1.19",
       "hostname": "",
       "mac": "62:01:46:32:7D:3E",
       "vendor": "Unknown Device",
-      "latency": 57.0,
+      "latency": 52.0,
       "status": "active",
       "is_gateway": false
     },
@@ -33,18 +78,18 @@
       "is_gateway": false
     }
   ],
-  "cpu_usage": 7.1,
+  "cpu_usage": 15.5,
   "bandwidth": {
-    "sent_kbps": 9.67,
-    "recv_kbps": 4.67
+    "sent_kbps": 6.33,
+    "recv_kbps": 4.0
   },
-  "execution_time": 30,
-  "network_usage": 14.34,
-  "loop_delay": 20.666666666666668,
+  "execution_time": 80,
+  "network_usage": 10.33,
+  "loop_delay": 19.2625,
   "energy": {
-    "local": 710.0
+    "local": 1550.0
   },
   "cpu_delays": {
-    "system": 7.1
+    "system": 15.5
   }
 }
